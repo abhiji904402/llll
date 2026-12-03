@@ -1,0 +1,459 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'abhishek69924@gmail.com';
+    }
+
+    function isVerifiedUser() {
+      return isBootstrappedAdmin();
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMemberList(listVal) {
+      return listVal is list && listVal.size() >= 1 && listVal.size() <= 25 && listVal[0] is string;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list && listVal.size() <= maxItems && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isWorkspaceMember(data) {
+      return isBootstrappedAdmin() || (isVerifiedUser() && request.auth.uid in data.memberIds);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Pillar 2: Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'role', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.role in ['super_admin', 'team_lead'] &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAgentProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'team', 'status', 'activeChatCount', 'resolvedCount', 'callsHandled', 'memberIds', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'avatarUrl', 'role', 'team', 'status', 'activeChatCount', 'resolvedCount', 'callsHandled', 'avgFirstResponseSec', 'memberIds', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 512)) &&
+        data.role in ['super_admin', 'team_lead', 'agent'] &&
+        data.team in ['Sales', 'Support', 'General'] &&
+        data.status in ['online', 'busy', 'offline'] &&
+        data.activeChatCount is number && data.activeChatCount >= 0 &&
+        data.resolvedCount is number && data.resolvedCount >= 0 &&
+        data.callsHandled is number && data.callsHandled >= 0 &&
+        (!('avgFirstResponseSec' in data) || (data.avgFirstResponseSec is number && data.avgFirstResponseSec >= 0)) &&
+        isValidMemberList(data.memberIds) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContact(data, contactId) {
+      return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'phone', 'name', 'tags', 'leadStage', 'callPermissionStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'phone', 'name', 'company', 'avatarUrl', 'tags', 'leadStage', 'customFields', 'orderHistory', 'callPermissionStatus', 'callPermissionExpiresAt', 'createdAt', 'updatedAt']) &&
+        data.id == contactId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidMemberList(data.memberIds) &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (!('company' in data) || (data.company is string && data.company.size() <= 120)) &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 512)) &&
+        isValidStringList(data.tags, 15) &&
+        data.leadStage in ['New', 'Qualified', 'Proposal', 'Won', 'Lost'] &&
+        (!('customFields' in data) || data.customFields is map) &&
+        (!('orderHistory' in data) || (data.orderHistory is list && data.orderHistory.size() <= 25 && (data.orderHistory.size() == 0 || data.orderHistory[0] is map))) &&
+        data.callPermissionStatus in ['none', 'requested', 'granted', 'expired'] &&
+        (!('callPermissionExpiresAt' in data) || data.callPermissionExpiresAt is number) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, convId) {
+      return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'contactId', 'contactPhone', 'contactName', 'assignedTeam', 'status', 'unreadCount', 'lastMessagePreview', 'lastMessageAt', 'lastInboundAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'contactId', 'contactPhone', 'contactName', 'assignedAgentId', 'assignedAgentName', 'assignedTeam', 'status', 'unreadCount', 'lastMessagePreview', 'lastMessageAt', 'lastInboundAt', 'firstResponseSec', 'createdAt', 'updatedAt']) &&
+        data.id == convId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidMemberList(data.memberIds) &&
+        isValidId(data.contactId) &&
+        data.contactPhone is string && data.contactPhone.size() >= 6 && data.contactPhone.size() <= 24 &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+        (!('assignedAgentId' in data) || (data.assignedAgentId is string && data.assignedAgentId.size() <= 128)) &&
+        (!('assignedAgentName' in data) || (data.assignedAgentName is string && data.assignedAgentName.size() <= 120)) &&
+        data.assignedTeam in ['Sales', 'Support', 'General'] &&
+        data.status in ['open', 'resolved'] &&
+        data.unreadCount is number && data.unreadCount >= 0 &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 500 &&
+        data.lastMessageAt is number &&
+        data.lastInboundAt is number &&
+        (!('firstResponseSec' in data) || (data.firstResponseSec is number && data.firstResponseSec >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, msgId) {
+      return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'conversationId', 'direction', 'type', 'body', 'status', 'senderId', 'senderName', 'timestamp', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'conversationId', 'direction', 'type', 'body', 'mediaUrl', 'mediaName', 'interactiveData', 'waMessageId', 'status', 'errorMessage', 'senderId', 'senderName', 'timestamp', 'createdAt']) &&
+        data.id == msgId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidMemberList(data.memberIds) &&
+        isValidId(data.conversationId) &&
+        data.direction in ['inbound', 'outbound', 'internal_note', 'call_event'] &&
+        data.type in ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'] &&
+        data.body is string && data.body.size() <= 4096 &&
+        (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 1024)) &&
+        (!('mediaName' in data) || (data.mediaName is string && data.mediaName.size() <= 200)) &&
+        (!('interactiveData' in data) || data.interactiveData is map) &&
+        (!('waMessageId' in data) || (data.waMessageId is string && data.waMessageId.size() <= 200)) &&
+        data.status in ['sent', 'delivered', 'read', 'failed', 'received', 'note'] &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.timestamp is number &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCallLog(data, callLogId) {
+      return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'callId', 'contactPhone', 'contactName', 'direction', 'status', 'durationSec', 'startedAt', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'callId', 'contactId', 'contactPhone', 'contactName', 'agentId', 'agentName', 'direction', 'status', 'durationSec', 'startedAt', 'endedAt', 'recordingUrl', 'notes', 'createdAt']) &&
+        data.id == callLogId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidMemberList(data.memberIds) &&
+        data.callId is string && data.callId.size() >= 1 && data.callId.size() <= 160 &&
+        (!('contactId' in data) || (data.contactId is string && data.contactId.size() <= 128)) &&
+        data.contactPhone is string && data.contactPhone.size() >= 6 && data.contactPhone.size() <= 24 &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+        (!('agentId' in data) || (data.agentId is string && data.agentId.size() <= 128)) &&
+        (!('agentName' in data) || (data.agentName is string && data.agentName.size() <= 120)) &&
+        data.direction in ['inbound', 'outbound'] &&
+        data.status in ['ringing', 'answered', 'missed', 'rejected', 'ended'] &&
+        data.durationSec is number && data.durationSec >= 0 &&
+        data.startedAt is number &&
+        (!('endedAt' in data) || data.endedAt is number) &&
+        (!('recordingUrl' in data) || (data.recordingUrl is string && data.recordingUrl.size() <= 1024)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTemplate(data, templateId) {
+      return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'name', 'category', 'language', 'status', 'bodyText', 'variableCount', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'metaTemplateId', 'name', 'category', 'language', 'status', 'rejectedReason', 'qualityScore', 'headerFormat', 'bodyText', 'headerText', 'footerText', 'buttons', 'sampleValues', 'variableCount', 'createdAt']) &&
+        data.id == templateId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidMemberList(data.memberIds) &&
+        (!('metaTemplateId' in data) || (data.metaTemplateId is string && data.metaTemplateId.size() <= 64)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 128 &&
+        data.category in ['MARKETING', 'UTILITY', 'AUTHENTICATION'] &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 16 &&
+        data.status in ['APPROVED', 'PENDING', 'REJECTED', 'PAUSED', 'DISABLED', 'IN_APPEAL', 'PENDING_DELETION', 'FLAGGED'] &&
+        (!('rejectedReason' in data) || (data.rejectedReason is string && data.rejectedReason.size() <= 200)) &&
+        (!('qualityScore' in data) || data.qualityScore in ['GREEN', 'YELLOW', 'RED', 'UNKNOWN']) &&
+        (!('headerFormat' in data) || data.headerFormat in ['NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT', 'LOCATION']) &&
+        data.bodyText is string && data.bodyText.size() >= 1 && data.bodyText.size() <= 2048 &&
+        (!('headerText' in data) || (data.headerText is string && data.headerText.size() <= 200)) &&
+        (!('footerText' in data) || (data.footerText is string && data.footerText.size() <= 120)) &&
+        (!('buttons' in data) || (data.buttons is list && data.buttons.size() <= 5 && (data.buttons.size() == 0 || data.buttons[0] is map))) &&
+        (!('sampleValues' in data) || isValidStringList(data.sampleValues, 10)) &&
+        data.variableCount is number && data.variableCount >= 0 && data.variableCount <= 10 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCampaign(data, campaignId) {
+      return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'name', 'templateName', 'recipientCount', 'sentCount', 'deliveredCount', 'readCount', 'failedCount', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'name', 'templateName', 'targetSummary', 'recipientCount', 'sentCount', 'deliveredCount', 'readCount', 'failedCount', 'status', 'scheduledAt', 'createdAt', 'updatedAt']) &&
+        data.id == campaignId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidMemberList(data.memberIds) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.templateName is string && data.templateName.size() >= 1 && data.templateName.size() <= 128 &&
+        (!('targetSummary' in data) || (data.targetSummary is string && data.targetSummary.size() <= 200)) &&
+        data.recipientCount is number && data.recipientCount >= 0 &&
+        data.sentCount is number && data.sentCount >= 0 &&
+        data.deliveredCount is number && data.deliveredCount >= 0 &&
+        data.readCount is number && data.readCount >= 0 &&
+        data.failedCount is number && data.failedCount >= 0 &&
+        data.status in ['scheduled', 'running', 'completed', 'failed'] &&
+        (!('scheduledAt' in data) || data.scheduledAt is number) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidIvrFlow(data, flowId) {
+      return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'name', 'enabled', 'triggerKeywords', 'businessHours', 'outOfOfficeMessage', 'nodes', 'edges', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'name', 'enabled', 'triggerKeywords', 'businessHours', 'outOfOfficeMessage', 'nodes', 'edges', 'keywordRules', 'aiAutoReply', 'greetingMessage', 'createdAt', 'updatedAt']) &&
+        data.id == flowId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidMemberList(data.memberIds) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.enabled is bool &&
+        isValidStringList(data.triggerKeywords, 20) &&
+        data.businessHours is map &&
+        data.outOfOfficeMessage is string && data.outOfOfficeMessage.size() <= 1000 &&
+        data.nodes is list && data.nodes.size() <= 30 && (data.nodes.size() == 0 || data.nodes[0] is map) &&
+        data.edges is list && data.edges.size() <= 40 && (data.edges.size() == 0 || data.edges[0] is map) &&
+        (!('keywordRules' in data) || (data.keywordRules is list && data.keywordRules.size() <= 50 && (data.keywordRules.size() == 0 || data.keywordRules[0] is map))) &&
+        (!('aiAutoReply' in data) || data.aiAutoReply is map) &&
+        (!('greetingMessage' in data) || data.greetingMessage is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSettings(data, settingId) {
+      return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'qualityRating', 'connectionStatus', 'roundRobinEnabled', 'apiMessagesToday', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'phoneNumberId', 'wabaId', 'displayPhoneNumber', 'verifiedName', 'qualityRating', 'connectionStatus', 'roundRobinEnabled', 'apiMessagesToday', 'updatedAt']) &&
+        data.id == settingId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidMemberList(data.memberIds) &&
+        (!('phoneNumberId' in data) || (data.phoneNumberId is string && data.phoneNumberId.size() <= 64)) &&
+        (!('wabaId' in data) || (data.wabaId is string && data.wabaId.size() <= 64)) &&
+        (!('displayPhoneNumber' in data) || (data.displayPhoneNumber is string && data.displayPhoneNumber.size() <= 32)) &&
+        (!('verifiedName' in data) || (data.verifiedName is string && data.verifiedName.size() <= 120)) &&
+        data.qualityRating in ['GREEN', 'YELLOW', 'RED', 'UNKNOWN'] &&
+        data.connectionStatus in ['connected', 'simulator', 'error'] &&
+        data.roundRobinEnabled is bool &&
+        data.apiMessagesToday is number && data.apiMessagesToday >= 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks (Exhaustive coverage of firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin() && isValidId(userId) && isValidAdminRecord(incoming()) && incoming().uid == userId && incoming().createdAt == request.time;
+      allow update: if isBootstrappedAdmin() && isValidId(userId) && isValidAdminRecord(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['role']);
+      allow delete: if isBootstrappedAdmin() && isValidId(userId);
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isWorkspaceMember(existing()));
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds || resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(userId) && isValidAgentProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        request.auth.uid in incoming().memberIds && (
+          isBootstrappedAdmin() ||
+          (isOwner(userId) && incoming().role == 'agent') ||
+          isAdmin()
+        );
+      allow update: if isVerifiedUser() && isValidId(userId) && isValidAgentProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'role', 'team', 'status', 'activeChatCount', 'resolvedCount', 'callsHandled', 'avgFirstResponseSec', 'memberIds', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'status', 'activeChatCount', 'resolvedCount', 'callsHandled', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Pillar 6: Isolated User PII subcollection
+      match /private/{docId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && (isOwner(userId) || isBootstrappedAdmin());
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && isValidPrivateInfo(incoming(), userId) && incoming().updatedAt == request.time && (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && isValidPrivateInfo(incoming(), userId) && incoming().uid == existing().uid && incoming().updatedAt == request.time && (isOwner(userId) || isAdmin()) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    match /contacts/{contactId} {
+      allow get: if isVerifiedUser() && isValidId(contactId) && isWorkspaceMember(existing());
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() && isValidId(contactId) && isValidContact(incoming(), contactId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(contactId) && isValidContact(incoming(), contactId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isWorkspaceMember(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'company', 'tags', 'leadStage', 'customFields', 'orderHistory', 'callPermissionStatus', 'callPermissionExpiresAt', 'updatedAt']))
+        );
+      allow delete: if isValidId(contactId) && (isAdmin() || (isVerifiedUser() && resource != null && (existing().ownerId == request.auth.uid || isWorkspaceMember(existing()))));
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isVerifiedUser() && isValidId(conversationId) && isWorkspaceMember(existing());
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() && isValidId(conversationId) && isValidConversation(incoming(), conversationId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/contacts/$(incoming().contactId));
+      allow update: if isVerifiedUser() && isValidId(conversationId) && isValidConversation(incoming(), conversationId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().contactId == existing().contactId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isWorkspaceMember(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['contactName', 'assignedAgentId', 'assignedAgentName', 'assignedTeam', 'status', 'unreadCount', 'lastMessagePreview', 'lastMessageAt', 'lastInboundAt', 'firstResponseSec', 'updatedAt']))
+        );
+      allow delete: if isValidId(conversationId) && (isAdmin() || (isVerifiedUser() && resource != null && existing().ownerId == request.auth.uid));
+    }
+
+    match /messages/{messageId} {
+      allow get: if isVerifiedUser() && isValidId(messageId) && isWorkspaceMember(existing());
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() && isValidId(messageId) && isValidMessage(incoming(), messageId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/conversations/$(incoming().conversationId));
+      allow update: if isVerifiedUser() && isValidId(messageId) && isValidMessage(incoming(), messageId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().conversationId == existing().conversationId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isWorkspaceMember(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'errorMessage', 'waMessageId', 'timestamp']))
+        );
+      allow delete: if isValidId(messageId) && (isAdmin() || (isVerifiedUser() && resource != null && existing().ownerId == request.auth.uid));
+    }
+
+    match /call_logs/{callLogId} {
+      allow get: if isVerifiedUser() && isValidId(callLogId) && isWorkspaceMember(existing());
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() && isValidId(callLogId) && isValidCallLog(incoming(), callLogId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(callLogId) && isValidCallLog(incoming(), callLogId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().callId == existing().callId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isWorkspaceMember(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'recordingUrl'])) ||
+          (isWorkspaceMember(existing()) && existing().status != 'ended' && existing().status != 'missed' && existing().status != 'rejected' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'durationSec', 'endedAt', 'agentId', 'agentName', 'recordingUrl', 'notes']))
+        );
+      allow delete: if isAdmin() && isValidId(callLogId);
+    }
+
+    match /templates/{templateId} {
+      allow get: if isVerifiedUser() && isValidId(templateId) && isWorkspaceMember(existing());
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() && isValidId(templateId) && isValidTemplate(incoming(), templateId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(templateId) && isValidTemplate(incoming(), templateId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isWorkspaceMember(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['metaTemplateId', 'status', 'category', 'rejectedReason', 'qualityScore', 'headerFormat', 'bodyText', 'headerText', 'footerText', 'buttons', 'sampleValues', 'variableCount']))
+        );
+      allow delete: if isValidId(templateId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+    }
+
+    match /campaigns/{campaignId} {
+      allow get: if isVerifiedUser() && isValidId(campaignId) && isWorkspaceMember(existing());
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() && isValidId(campaignId) && isValidCampaign(incoming(), campaignId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(campaignId) && isValidCampaign(incoming(), campaignId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isWorkspaceMember(existing()) && existing().status != 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['sentCount', 'deliveredCount', 'readCount', 'failedCount', 'status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(campaignId);
+    }
+
+    match /flows/{flowId} {
+      allow get: if isVerifiedUser() && isValidId(flowId) && isWorkspaceMember(existing());
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() && isValidId(flowId) && isValidIvrFlow(incoming(), flowId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(flowId) && isValidIvrFlow(incoming(), flowId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isWorkspaceMember(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'enabled', 'triggerKeywords', 'businessHours', 'outOfOfficeMessage', 'nodes', 'edges', 'keywordRules', 'aiAutoReply', 'greetingMessage', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(flowId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isVerifiedUser() && isValidId(settingId) && isWorkspaceMember(existing());
+      allow list: if isVerifiedUser() && (isBootstrappedAdmin() || request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() && isValidId(settingId) && isValidWorkspaceSettings(incoming(), settingId) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(settingId) && isValidWorkspaceSettings(incoming(), settingId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['phoneNumberId', 'wabaId', 'displayPhoneNumber', 'verifiedName', 'qualityRating', 'connectionStatus', 'roundRobinEnabled', 'apiMessagesToday', 'updatedAt'])) ||
+          (isWorkspaceMember(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['apiMessagesToday', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}

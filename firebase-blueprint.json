@@ -1,0 +1,284 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted role registry entry for Super Admin and Team Lead users.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["super_admin", "team_lead"] },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "grantedBy", "createdAt"]
+    },
+    "AgentProfile": {
+      "title": "AgentProfile",
+      "description": "Workspace-visible CRM agent profile excluding private PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "avatarUrl": { "type": "string", "maxLength": 512 },
+        "role": { "type": "string", "enum": ["super_admin", "team_lead", "agent"] },
+        "team": { "type": "string", "enum": ["Sales", "Support", "General"] },
+        "status": { "type": "string", "enum": ["online", "busy", "offline"] },
+        "activeChatCount": { "type": "number" },
+        "resolvedCount": { "type": "number" },
+        "callsHandled": { "type": "number" },
+        "avgFirstResponseSec": { "type": "number" },
+        "memberIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "team", "status", "activeChatCount", "resolvedCount", "callsHandled", "memberIds", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated user PII such as email address accessible only to the owner or Super Admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Customer CRM contact profile synced with WhatsApp phone number.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberIds": { "type": "array" },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^\\+?[0-9\\s\\-]{6,24}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "company": { "type": "string", "maxLength": 120 },
+        "avatarUrl": { "type": "string", "maxLength": 512 },
+        "tags": { "type": "array" },
+        "leadStage": { "type": "string", "enum": ["New", "Qualified", "Proposal", "Won", "Lost"] },
+        "customFields": { "type": "object" },
+        "orderHistory": { "type": "array" },
+        "callPermissionStatus": { "type": "string", "enum": ["none", "requested", "granted", "expired"] },
+        "callPermissionExpiresAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "memberIds", "phone", "name", "tags", "leadStage", "callPermissionStatus", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "WhatsApp customer conversation thread in the shared team inbox.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberIds": { "type": "array" },
+        "contactId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactPhone": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "assignedAgentId": { "type": "string", "maxLength": 128 },
+        "assignedAgentName": { "type": "string", "maxLength": 120 },
+        "assignedTeam": { "type": "string", "enum": ["Sales", "Support", "General"] },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "unreadCount": { "type": "number" },
+        "lastMessagePreview": { "type": "string", "maxLength": 500 },
+        "lastMessageAt": { "type": "number" },
+        "lastInboundAt": { "type": "number" },
+        "firstResponseSec": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "memberIds", "contactId", "contactPhone", "contactName", "assignedTeam", "status", "unreadCount", "lastMessagePreview", "lastMessageAt", "lastInboundAt", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Individual WhatsApp message, internal private agent note, or call timeline event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberIds": { "type": "array" },
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "direction": { "type": "string", "enum": ["inbound", "outbound", "internal_note", "call_event"] },
+        "type": { "type": "string", "enum": ["text", "image", "video", "document", "audio", "interactive", "template", "call_permission", "call_log"] },
+        "body": { "type": "string", "maxLength": 4096 },
+        "mediaUrl": { "type": "string", "maxLength": 1024 },
+        "mediaName": { "type": "string", "maxLength": 200 },
+        "interactiveData": { "type": "object" },
+        "waMessageId": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["sent", "delivered", "read", "failed", "received", "note"] },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "timestamp": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "memberIds", "conversationId", "direction", "type", "body", "status", "senderId", "senderName", "timestamp", "createdAt"]
+    },
+    "CallLog": {
+      "title": "CallLog",
+      "description": "WhatsApp Business Calling API voice call log record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberIds": { "type": "array" },
+        "callId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "contactId": { "type": "string", "maxLength": 128 },
+        "contactPhone": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "agentId": { "type": "string", "maxLength": 128 },
+        "agentName": { "type": "string", "maxLength": 120 },
+        "direction": { "type": "string", "enum": ["inbound", "outbound"] },
+        "status": { "type": "string", "enum": ["ringing", "answered", "missed", "rejected", "ended"] },
+        "durationSec": { "type": "number" },
+        "startedAt": { "type": "number" },
+        "endedAt": { "type": "number" },
+        "recordingUrl": { "type": "string", "maxLength": 1024 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "memberIds", "callId", "contactPhone", "contactName", "direction", "status", "durationSec", "startedAt", "createdAt"]
+    },
+    "Template": {
+      "title": "Template",
+      "description": "Meta WABA message template created or synced from Graph API with live approval status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberIds": { "type": "array" },
+        "metaTemplateId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "category": { "type": "string", "enum": ["MARKETING", "UTILITY", "AUTHENTICATION"] },
+        "language": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "status": { "type": "string", "enum": ["APPROVED", "PENDING", "REJECTED", "PAUSED", "DISABLED", "IN_APPEAL", "PENDING_DELETION", "FLAGGED"] },
+        "rejectedReason": { "type": "string", "maxLength": 200 },
+        "qualityScore": { "type": "string", "enum": ["GREEN", "YELLOW", "RED", "UNKNOWN"] },
+        "headerFormat": { "type": "string", "enum": ["NONE", "TEXT", "IMAGE", "VIDEO", "DOCUMENT", "LOCATION"] },
+        "bodyText": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "headerText": { "type": "string", "maxLength": 200 },
+        "footerText": { "type": "string", "maxLength": 120 },
+        "buttons": { "type": "array" },
+        "sampleValues": { "type": "array" },
+        "variableCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "memberIds", "name", "category", "language", "status", "bodyText", "variableCount", "createdAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "WhatsApp template broadcast campaign with delivery analytics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberIds": { "type": "array" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "templateName": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetSummary": { "type": "string", "maxLength": 200 },
+        "recipientCount": { "type": "number" },
+        "sentCount": { "type": "number" },
+        "deliveredCount": { "type": "number" },
+        "readCount": { "type": "number" },
+        "failedCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["scheduled", "running", "completed", "failed"] },
+        "scheduledAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "memberIds", "name", "templateName", "recipientCount", "sentCount", "deliveredCount", "readCount", "failedCount", "status", "createdAt", "updatedAt"]
+    },
+    "IvrFlow": {
+      "title": "IvrFlow",
+      "description": "Visual node-based WhatsApp chatbot and interactive IVR routing flow.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberIds": { "type": "array" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enabled": { "type": "boolean" },
+        "triggerKeywords": { "type": "array" },
+        "businessHours": { "type": "object" },
+        "outOfOfficeMessage": { "type": "string", "maxLength": 1000 },
+        "nodes": { "type": "array" },
+        "edges": { "type": "array" },
+        "keywordRules": { "type": "array" },
+        "aiAutoReply": { "type": "object" },
+        "greetingMessage": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "memberIds", "name", "enabled", "triggerKeywords", "businessHours", "outOfOfficeMessage", "nodes", "edges", "createdAt", "updatedAt"]
+    },
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "Non-secret Meta Cloud API connection metadata and routing settings (tokens remain strictly server-side).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberIds": { "type": "array" },
+        "phoneNumberId": { "type": "string", "maxLength": 64 },
+        "wabaId": { "type": "string", "maxLength": 64 },
+        "displayPhoneNumber": { "type": "string", "maxLength": 32 },
+        "verifiedName": { "type": "string", "maxLength": 120 },
+        "qualityRating": { "type": "string", "enum": ["GREEN", "YELLOW", "RED", "UNKNOWN"] },
+        "connectionStatus": { "type": "string", "enum": ["connected", "simulator", "error"] },
+        "roundRobinEnabled": { "type": "boolean" },
+        "apiMessagesToday": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "memberIds", "qualityRating", "connectionStatus", "roundRobinEnabled", "apiMessagesToday", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role assignments."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/AgentProfile" },
+      "description": "Team-visible agent profiles (PII-free)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated private user PII (email)."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/Contact" },
+      "description": "CRM contacts linked to WhatsApp numbers."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Shared inbox conversation threads."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages, private agent notes, and call timeline events."
+    },
+    "/call_logs/{callLogId}": {
+      "schema": { "$ref": "#/entities/CallLog" },
+      "description": "WhatsApp Business Calling API voice call records."
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/Template" },
+      "description": "Approved Meta WABA message templates."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Broadcast campaigns and live delivery analytics."
+    },
+    "/flows/{flowId}": {
+      "schema": { "$ref": "#/entities/IvrFlow" },
+      "description": "Visual IVR and chatbot node graphs."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "Non-secret Meta Cloud API metadata and Round-Robin settings."
+    }
+  }
+}

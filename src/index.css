@@ -1,0 +1,616 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #F4F7FC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F1F6FC;
+  --color-border-hairline: #E2EBF6;
+  --color-ink-primary: #0F172A;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748B;
+  --color-brand-primary: #0284C7;
+  --color-brand-hover: #0369A1;
+  --color-brand-wash: #EBF6FF;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #F4F7FC;
+    background-image:
+      radial-gradient(circle at 8% 0%, rgba(16, 185, 129, 0.06) 0%, transparent 38%),
+      radial-gradient(circle at 92% 4%, rgba(14, 165, 233, 0.08) 0%, transparent 42%),
+      radial-gradient(circle at 50% 100%, rgba(99, 102, 241, 0.04) 0%, transparent 45%);
+    color: var(--color-ink-primary);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   PORCELAIN MILK-WHITE 3D SCULPTED DESIGN SYSTEM
+   ============================================================================ */
+
+/* Pure Milk-White 3D Sculpted Card Surface */
+.card-3d {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFE 68%, #F8FAFD 100%);
+  border: 1px solid rgba(226, 235, 245, 0.95);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(214, 226, 240, 0.55),
+    0 2px 0 rgba(220, 231, 244, 0.85),
+    0 10px 24px -10px rgba(15, 23, 42, 0.08),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Interactive 3D Sculpted Card (KPI Tiles, Feature Cards, Hover-Lift Panels) */
+.card-3d-lift {
+  position: relative;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FDFEFF 65%, #F8FAFD 100%);
+  border: 1px solid rgba(226, 235, 245, 0.95);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1.5px 0 rgba(214, 226, 240, 0.65),
+    0 3px 0 rgba(217, 229, 243, 0.9),
+    0 12px 26px -10px rgba(15, 23, 42, 0.09),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-3d-lift:hover {
+  transform: translateY(-2px);
+  border-color: rgba(186, 218, 247, 0.95);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    inset 0 -1.5px 0 rgba(196, 217, 240, 0.7),
+    0 5px 0 rgba(212, 226, 242, 0.95),
+    0 18px 34px -12px rgba(2, 132, 199, 0.14),
+    0 4px 10px -2px rgba(15, 23, 42, 0.05);
+}
+
+/* Recessed Milk-White Porcelain Sub-Surface (for nested sections without heavy boxes) */
+.well-3d {
+  background: linear-gradient(180deg, #F6F9FD 0%, #FCFDFE 100%);
+  border: 1px solid rgba(226, 235, 245, 0.9);
+  box-shadow:
+    inset 0 2px 5px rgba(15, 23, 42, 0.035),
+    0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Sculpted Porcelain Shell Rail / Header */
+.rail-3d {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFE 100%);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.95),
+    4px 0 22px -12px rgba(15, 23, 42, 0.07);
+}
+
+.topbar-3d {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFE 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 6px 18px -12px rgba(15, 23, 42, 0.08),
+    0 1px 0 rgba(226, 235, 245, 0.9);
+}
+
+/* ============================================================================
+   4D TACTILE PHYSICAL BUTTONS (Beveled Extrusion + Specular Sheen + Spring Press)
+   ============================================================================ */
+
+.btn-4d-primary,
+.btn-4d-white,
+.btn-4d-emerald,
+.btn-4d-danger,
+.btn-4d-amber {
+  position: relative;
+  overflow: hidden;
+  transform: translateY(0);
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 140ms ease,
+    border-color 140ms ease;
+  will-change: transform;
+}
+
+.btn-4d-primary::after,
+.btn-4d-emerald::after,
+.btn-4d-danger::after,
+.btn-4d-amber::after,
+.btn-4d-white::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    transparent 38%,
+    rgba(255, 255, 255, 0.32) 50%,
+    transparent 62%,
+    transparent 100%
+  );
+  transform: translateX(-130%);
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.btn-4d-primary:hover:not(:disabled)::after,
+.btn-4d-emerald:hover:not(:disabled)::after,
+.btn-4d-danger:hover:not(:disabled)::after,
+.btn-4d-amber:hover:not(:disabled)::after,
+.btn-4d-white:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+/* 4D Primary Cerulean Button */
+.btn-4d-primary {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #1DA1F2 0%, #0284C7 58%, #0369A1 100%);
+  border: 1px solid #0284C7;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(7, 89, 133, 0.35),
+    0 3.5px 0 #075985,
+    0 8px 18px -4px rgba(2, 132, 199, 0.42);
+}
+
+.btn-4d-primary:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(7, 89, 133, 0.35),
+    0 5px 0 #075985,
+    0 12px 24px -5px rgba(2, 132, 199, 0.5);
+}
+
+.btn-4d-primary:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow:
+    inset 0 2px 4px rgba(7, 89, 133, 0.35),
+    0 1px 0 #075985,
+    0 3px 8px -2px rgba(2, 132, 199, 0.3);
+}
+
+/* 4D Pure Milk-White Ceramic Button */
+.btn-4d-white {
+  color: #0F172A;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFE 65%, #F3F7FC 100%);
+  border: 1px solid #DCE6F2;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(203, 218, 236, 0.6),
+    0 3px 0 #D5E1EF,
+    0 7px 14px -5px rgba(15, 23, 42, 0.11);
+}
+
+.btn-4d-white:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: #B8D5F2;
+  color: #0369A1;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(186, 213, 242, 0.7),
+    0 4.5px 0 #C7D8EC,
+    0 11px 20px -6px rgba(2, 132, 199, 0.18);
+}
+
+.btn-4d-white:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 4px rgba(15, 23, 42, 0.08),
+    0 1px 0 #D5E1EF,
+    0 2px 5px -2px rgba(15, 23, 42, 0.08);
+}
+
+/* 4D Emerald Button (Accept / Voice Call / Live Action) */
+.btn-4d-emerald {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #10B981 0%, #059669 62%, #047857 100%);
+  border: 1px solid #059669;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    0 3.5px 0 #065F46,
+    0 8px 18px -4px rgba(5, 150, 105, 0.4);
+}
+
+.btn-4d-emerald:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.5),
+    0 5px 0 #065F46,
+    0 12px 24px -5px rgba(5, 150, 105, 0.48);
+}
+
+.btn-4d-emerald:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow:
+    inset 0 2px 4px rgba(6, 95, 70, 0.35),
+    0 1px 0 #065F46,
+    0 3px 8px -2px rgba(5, 150, 105, 0.28);
+}
+
+/* 4D Crimson Danger Button (End / Reject) */
+.btn-4d-danger {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #EF4444 0%, #DC2626 62%, #B91C1C 100%);
+  border: 1px solid #DC2626;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.38),
+    0 3.5px 0 #991B1B,
+    0 8px 18px -4px rgba(220, 38, 38, 0.38);
+}
+
+.btn-4d-danger:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.48),
+    0 5px 0 #991B1B,
+    0 12px 22px -5px rgba(220, 38, 38, 0.46);
+}
+
+.btn-4d-danger:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow:
+    inset 0 2px 4px rgba(153, 27, 27, 0.35),
+    0 1px 0 #991B1B,
+    0 3px 8px -2px rgba(220, 38, 38, 0.26);
+}
+
+/* 4D Warm Amber Button (Internal Notes) */
+.btn-4d-amber {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #F59E0B 0%, #D97706 62%, #B45309 100%);
+  border: 1px solid #D97706;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
+    0 3.5px 0 #92400E,
+    0 8px 18px -4px rgba(217, 119, 6, 0.38);
+}
+
+.btn-4d-amber:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.48),
+    0 5px 0 #92400E,
+    0 12px 22px -5px rgba(217, 119, 6, 0.45);
+}
+
+.btn-4d-amber:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow:
+    inset 0 2px 4px rgba(146, 64, 14, 0.35),
+    0 1px 0 #92400E,
+    0 3px 8px -2px rgba(217, 119, 6, 0.28);
+}
+
+/* 4D Ghost Ceramic Icon Button */
+.btn-4d-icon {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7FAFD 100%);
+  border: 1px solid rgba(226, 235, 245, 0.9);
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 2px 0 #DCE6F2,
+    0 4px 10px -4px rgba(15, 23, 42, 0.08);
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.btn-4d-icon:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #BAE0FF;
+  color: #0284C7;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 3px 0 #C7DDF5,
+    0 7px 14px -4px rgba(2, 132, 199, 0.18);
+}
+
+.btn-4d-icon:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 1.5px 3px rgba(15, 23, 42, 0.08),
+    0 0.5px 0 #DCE6F2;
+}
+
+/* ============================================================================
+   INTERACTIVE 3D NAVIGATION TABS & SEGMENTED CONTROLS
+   ============================================================================ */
+
+/* Sidebar Primary Tab Tile */
+.nav-tab-3d {
+  position: relative;
+  border: 1px solid transparent;
+  transition:
+    transform 170ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 170ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 170ms ease,
+    border-color 170ms ease,
+    color 170ms ease;
+}
+
+.nav-tab-3d:hover {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F6FAFF 100%);
+  border-color: rgba(214, 229, 246, 0.95);
+  transform: translateX(3px);
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 2.5px 0 rgba(218, 231, 245, 0.85),
+    0 6px 14px -6px rgba(15, 23, 42, 0.08);
+}
+
+.nav-tab-3d:active {
+  transform: translateX(2px) translateY(1px);
+}
+
+.nav-tab-3d-active {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F2F9FF 100%);
+  border: 1px solid #B9DDFB;
+  color: #0369A1;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    inset 0 -1px 0 rgba(186, 224, 255, 0.65),
+    0 3.5px 0 #C7E0F8,
+    0 10px 20px -8px rgba(2, 132, 199, 0.28);
+  transform: translateX(2px);
+}
+
+.nav-icon-pod {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4F8FD 100%);
+  border: 1px solid #E2EBF5;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 2px 0 #DCE6F2,
+    0 3px 6px -2px rgba(15, 23, 42, 0.06);
+  transition: transform 170ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 170ms ease, background 170ms ease;
+}
+
+.nav-tab-3d-active .nav-icon-pod {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #22A6F2 0%, #0284C7 100%);
+  border-color: #0284C7;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.5),
+    0 2.5px 0 #075985,
+    0 6px 12px -3px rgba(2, 132, 199, 0.45);
+}
+
+/* Segmented 3D Filter Tab Bar */
+.segmented-3d-track {
+  background: linear-gradient(180deg, #F1F6FC 0%, #F8FBFF 100%);
+  border: 1px solid #E2EBF5;
+  box-shadow:
+    inset 0 2px 4px rgba(15, 23, 42, 0.055),
+    0 1px 0 #FFFFFF;
+}
+
+.segmented-3d-tab {
+  color: #475569;
+  border: 1px solid transparent;
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.segmented-3d-tab:hover {
+  color: #0F172A;
+}
+
+.segmented-3d-tab-active {
+  color: #0369A1;
+  font-weight: 600;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAFDFE 100%);
+  border: 1px solid #D6E6F7;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    0 2px 0 #CFDFF0,
+    0 5px 12px -4px rgba(2, 132, 199, 0.22);
+  transform: translateY(-0.5px);
+}
+
+/* Recessed Milk-White 3D Input & Select */
+.input-3d {
+  background: linear-gradient(180deg, #F9FBFE 0%, #FFFFFF 100%);
+  border: 1px solid #DDE7F3;
+  box-shadow:
+    inset 0 2px 4px rgba(15, 23, 42, 0.035),
+    0 1px 0 #FFFFFF;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.input-3d:focus {
+  outline: none;
+  background: #FFFFFF;
+  border-color: #38BDF8;
+  box-shadow:
+    inset 0 1px 2px rgba(2, 132, 199, 0.06),
+    0 0 0 3px rgba(56, 189, 248, 0.16),
+    0 4px 12px -4px rgba(2, 132, 199, 0.14);
+}
+
+/* Sculpted Brand Emblem (Emerald-to-Cerulean WhatsApp Cloud Identity) */
+.brand-cube-3d {
+  background: linear-gradient(145deg, #10B981 0%, #0EA5E9 56%, #0369A1 100%);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 3px 0 #065F46,
+    0 8px 18px -4px rgba(14, 165, 233, 0.45);
+}
+
+/* Sculpted 3D Modal / Floating Drawer Card */
+.modal-3d {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFE 100%);
+  border: 1px solid #DCE7F4;
+  box-shadow:
+    inset 0 2px 0 #FFFFFF,
+    0 4px 0 rgba(215, 228, 243, 0.85),
+    0 28px 60px -16px rgba(15, 23, 42, 0.22),
+    0 8px 20px -8px rgba(15, 23, 42, 0.1);
+}
+
+/* Mobile Bottom Navigation Bar */
+.mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid #DCE7F4;
+  box-shadow: 0 -8px 24px -12px rgba(15, 23, 42, 0.12);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================================
+   HIGH-QUALITY COMPOSITOR-ONLY ANIMATIONS
+   ============================================================================ */
+
+@keyframes tabEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.994);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalPop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.965);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes drawerSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerSlideFromLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toastFloatIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-tab-enter {
+  animation: tabEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-pop {
+  animation: modalPop 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-in {
+  animation: drawerSlideIn 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-left {
+  animation: drawerSlideFromLeft 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-in {
+  animation: toastFloatIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tab-enter,
+  .animate-modal-pop,
+  .animate-drawer-in,
+  .animate-drawer-left,
+  .animate-toast-in {
+    animation: none;
+  }
+
+  .card-3d,
+  .card-3d-lift,
+  .btn-4d-primary,
+  .btn-4d-white,
+  .btn-4d-emerald,
+  .btn-4d-danger,
+  .btn-4d-amber,
+  .btn-4d-icon,
+  .nav-tab-3d,
+  .segmented-3d-tab {
+    transition: none;
+  }
+
+  .btn-4d-primary::after,
+  .btn-4d-white::after,
+  .btn-4d-emerald::after,
+  .btn-4d-danger::after,
+  .btn-4d-amber::after {
+    display: none;
+  }
+}

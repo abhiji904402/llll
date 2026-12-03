@@ -1,0 +1,6 @@
+{
+  "name": "VoxCloud — WhatsApp Cloud API & Calling CRM",
+  "description": "Custom omnichannel CRM, multi-agent WhatsApp team inbox, visual IVR chatbot flow builder, broadcast template manager, and in-browser WebRTC softphone powered directly by the Official Meta WhatsApp Cloud API and Business Calling API.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
