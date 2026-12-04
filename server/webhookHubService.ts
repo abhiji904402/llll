@@ -329,21 +329,30 @@ function doesFilterMatch(
   return true;
 }
 
+export interface WebhookDispatchOptions {
+  phoneNumberId?: string;
+  rawBody?: Buffer;
+  originalSignature?: string;
+  fallbackAppSecret?: string;
+}
+
 export async function dispatchWebhookToConnectedApps(
   eventType: string,
   payload: unknown,
-  explicitPhoneNumberId?: string
+  options?: string | WebhookDispatchOptions
 ): Promise<void> {
   loadApps();
+  const opts: WebhookDispatchOptions =
+    typeof options === 'string' ? { phoneNumberId: options } : options || {};
   const categories = analyzePayloadCategories(eventType, payload);
-  const phoneNumberId = explicitPhoneNumberId || categories.phoneNumberId;
+  const phoneNumberId = opts.phoneNumberId || categories.phoneNumberId;
 
   const activeApps = connectedApps.filter(
     (app) => app.active && doesFilterMatch(app.eventFilter, categories)
   );
   if (activeApps.length === 0) return;
 
-  const rawBody = JSON.stringify(payload);
+  const rawBody = opts.rawBody ? opts.rawBody.toString('utf8') : JSON.stringify(payload);
   const timestamp = Date.now();
 
   await Promise.allSettled(
@@ -363,9 +372,19 @@ export async function dispatchWebhookToConnectedApps(
           ...(phoneNumberId ? { 'X-VoxCloud-Phone-Number-Id': phoneNumberId } : {}),
         };
 
-        if (app.secretToken) {
+        const customSecret = (app.secretToken || '').trim();
+        if (customSecret) {
           const sig = crypto
-            .createHmac('sha256', app.secretToken)
+            .createHmac('sha256', customSecret)
+            .update(rawBody)
+            .digest('hex');
+          headers['X-Hub-Signature-256'] = `sha256=${sig}`;
+          headers['X-VoxCloud-Signature'] = sig;
+        } else if (opts.originalSignature) {
+          headers['X-Hub-Signature-256'] = opts.originalSignature;
+        } else if (opts.fallbackAppSecret) {
+          const sig = crypto
+            .createHmac('sha256', opts.fallbackAppSecret)
             .update(rawBody)
             .digest('hex');
           headers['X-Hub-Signature-256'] = `sha256=${sig}`;
@@ -419,11 +438,15 @@ export async function dispatchWebhookToConnectedApps(
   );
 }
 
-export async function testConnectedAppWebhook(id: string): Promise<WebhookDispatchLog | null> {
+export async function testConnectedAppWebhook(
+  id: string,
+  options?: { fallbackAppSecret?: string; activePhoneNumberId?: string }
+): Promise<WebhookDispatchLog | null> {
   loadApps();
   const app = connectedApps.find((a) => a.id === id);
   if (!app) return null;
 
+  const testPhoneId = (options?.activePhoneNumberId || '').trim() || 'TEST_PHONE_ID';
   const testPayload = {
     object: 'whatsapp_business_account',
     voxcloud_test: true,
@@ -438,7 +461,7 @@ export async function testConnectedAppWebhook(id: string): Promise<WebhookDispat
               messaging_product: 'whatsapp',
               metadata: {
                 display_phone_number: '+15550001234',
-                phone_number_id: 'TEST_PHONE_ID',
+                phone_number_id: testPhoneId,
               },
               contacts: [{ profile: { name: 'VoxCloud Test Ping' }, wa_id: '15550009999' }],
               messages: [
@@ -470,11 +493,13 @@ export async function testConnectedAppWebhook(id: string): Promise<WebhookDispat
       'User-Agent': 'VoxCloud-WebhookHub/1.0',
       'X-VoxCloud-Event': 'test_ping',
       'X-VoxCloud-Timestamp': String(Date.now()),
+      ...(testPhoneId ? { 'X-VoxCloud-Phone-Number-Id': testPhoneId } : {}),
     };
 
-    if (app.secretToken) {
+    const signingSecret = (app.secretToken || '').trim() || (options?.fallbackAppSecret || '').trim();
+    if (signingSecret) {
       const sig = crypto
-        .createHmac('sha256', app.secretToken)
+        .createHmac('sha256', signingSecret)
         .update(rawBody)
         .digest('hex');
       headers['X-Hub-Signature-256'] = `sha256=${sig}`;

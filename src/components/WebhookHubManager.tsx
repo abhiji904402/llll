@@ -96,7 +96,7 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
     setEditingApp(null);
     setAppName('');
     setWebhookUrl('');
-    setSecretToken('whsec_' + Math.random().toString(36).substring(2, 12));
+    setSecretToken('');
     setEventFilter('all');
     setModalOpen(true);
   };
@@ -545,17 +545,17 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Secret Token (HMAC Signature)
+                  Target App Secret / Meta App Secret (Optional)
                 </label>
                 <input
                   type="text"
                   value={secretToken}
                   onChange={(e) => setSecretToken(e.target.value)}
-                  placeholder="whsec_..."
+                  placeholder="Leave blank to use your Meta App Secret automatically"
                   className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Sent in <code className="text-emerald-500">X-VoxCloud-Signature</code> header (HMAC-SHA256).
+                  Used to sign <code className="text-emerald-500">X-Hub-Signature-256</code>. For another WhatsApp CRM, paste its Meta App Secret or leave blank to forward Meta&apos;s signature automatically.
                 </p>
               </div>
 

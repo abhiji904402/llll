@@ -1968,7 +1968,12 @@ const handleWebhookReceive = async (req: RawBodyRequest, res: Response): Promise
 
   try {
     await processMetaWebhookPayload(req.body as Record<string, unknown>, false);
-    void dispatchWebhookToConnectedApps(firstField, req.body, firstPhoneNumberId || undefined);
+    void dispatchWebhookToConnectedApps(firstField, req.body, {
+      phoneNumberId: firstPhoneNumberId || undefined,
+      rawBody,
+      originalSignature: sigHeader,
+      fallbackAppSecret: cfg.appSecret || undefined,
+    });
   } catch (err) {
     console.error('Webhook processing failure:', err);
   }
@@ -2046,7 +2051,11 @@ app.post('/api/hub/apps/:id/test', requireFirebaseAuth, async (req: Request, res
     res.status(403).json({ error: 'Only workspace admins can test Webhook Hub endpoints.' });
     return;
   }
-  const log = await testConnectedAppWebhook(req.params.id);
+  const cfg = getMetaConfig();
+  const log = await testConnectedAppWebhook(req.params.id, {
+    fallbackAppSecret: cfg.appSecret || undefined,
+    activePhoneNumberId: getActivePhoneNumberId() || undefined,
+  });
   if (!log) {
     res.status(404).json({ error: 'Connected app not found' });
     return;
