@@ -49,7 +49,9 @@ import {
   enableWhatsAppCallingSettings,
   ensureLiveMetaMetadata,
   fetchWabaTemplates,
+  findWhatsAppAccountByPhoneNumberId,
   getActiveIvrFlow,
+  getActivePhoneNumberId,
   getActiveWhatsAppAccountId,
   getMetaConfig,
   getPublicMetaStatus,
@@ -57,6 +59,7 @@ import {
   getRevealableMetaCredentials,
   getWhatsAppBusinessProfile,
   getWhatsAppCallingSettings,
+  hasAnyConfiguredWhatsAppAccount,
   inferMediaFilename,
   isLiveMetaConfigured,
   isValidWebhookVerifyToken,
@@ -158,7 +161,8 @@ const webhookDiagnostics: Array<{
   method: string;
   statusCode: number;
   field: string;
-  signatureStatus: 'VALID' | 'INVALID' | 'NOT_CONFIGURED' | 'VERIFY' | 'SENT' | 'SKIP' | 'ERROR';
+  phoneNumberId?: string;
+  signatureStatus: 'VALID' | 'INVALID' | 'NOT_CONFIGURED' | 'VERIFY' | 'SENT' | 'SKIP' | 'ERROR' | 'FILTERED';
   summary: string;
   timestamp: number;
 }> = [];
@@ -167,7 +171,8 @@ function recordWebhookDiagnostic(entry: {
   method: string;
   statusCode: number;
   field: string;
-  signatureStatus: 'VALID' | 'INVALID' | 'NOT_CONFIGURED' | 'VERIFY' | 'SENT' | 'SKIP' | 'ERROR';
+  phoneNumberId?: string;
+  signatureStatus: 'VALID' | 'INVALID' | 'NOT_CONFIGURED' | 'VERIFY' | 'SENT' | 'SKIP' | 'ERROR' | 'FILTERED';
   summary: string;
 }): void {
   webhookDiagnostics.unshift({
@@ -489,7 +494,10 @@ app.use(
 
 function resolveBaseUrl(req: Request): string {
   if (process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL') {
-    return process.env.APP_URL;
+    return process.env.APP_URL.replace(/\/+$/, '');
+  }
+  if (process.env.SPACE_HOST) {
+    return `https://${process.env.SPACE_HOST.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
   }
   const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
   const host = (req.headers['x-forwarded-host'] as string) || req.get('host') || `localhost:${PORT}`;
@@ -530,13 +538,25 @@ async function evaluateIvrFlowForInbound(params: {
   text: string;
   selectedOptionId?: string;
   selectedOptionTitle?: string;
+  phoneNumberId?: string;
+  whatsappAccountId?: string;
+  isActivePhoneMatch?: boolean;
 }): Promise<void> {
+  const targetPhoneNumberId = (params.phoneNumberId || getActivePhoneNumberId() || '').trim();
+  const targetWaId = (params.whatsappAccountId || getActiveWhatsAppAccountId() || 'default').trim();
+  const shouldBroadcastLive = params.isActivePhoneMatch !== false;
+  const scopeMeta = {
+    whatsappAccountId: targetWaId,
+    ...(targetPhoneNumberId ? { phoneNumberId: targetPhoneNumberId } : {}),
+  };
+
   const flow = await ensureActiveFlowHydrated();
   if (!flow || !flow.enabled) {
     recordWebhookDiagnostic({
       method: 'POST',
       statusCode: 200,
       field: 'auto_reply',
+      phoneNumberId: targetPhoneNumberId || undefined,
       signatureStatus: 'SKIP',
       summary: !flow
         ? 'Auto-reply skipped: No IVR / Keyword Flow synced yet (open IVR Flow Builder and click Save & Publish).'
@@ -566,6 +586,7 @@ async function evaluateIvrFlowForInbound(params: {
         'Here is our latest product catalog PDF. Reply anytime to speak with Sales.';
       const res = await sendWhatsAppGraphMessage({
         to: params.fromPhone,
+        phoneNumberId: targetPhoneNumberId || undefined,
         type: 'document',
         mediaUrl: docUrl,
         mediaName: docName,
@@ -582,33 +603,38 @@ async function evaluateIvrFlowForInbound(params: {
         status: 'delivered',
         senderId: 'ivr_bot',
         senderName: 'IVR Automation Bot',
+        ...scopeMeta,
       });
-      const assignedUid = savedDoc.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone));
-      broadcastToAgents(
-        'webhook:bot_reply',
-        {
-          conversationId: savedDoc.conversation.id,
-          contactId: savedDoc.conversation.contactId,
-          assignedAgentId: savedDoc.conversation.assignedAgentId,
-          assignedAgentName: savedDoc.conversation.assignedAgentName,
-          assignedTeam: savedDoc.conversation.assignedTeam,
-          toPhone: params.fromPhone,
-          contactName: params.contactName,
-          waMessageId: res.waMessageId,
-          type: 'document',
-          body: caption,
-          mediaUrl: docUrl,
-          mediaName: docName,
-          senderName: 'IVR Automation Bot',
-          timestamp: savedDoc.message.timestamp,
-        },
-        { targetAgentUid: assignedUid }
-      );
-      broadcastToAgents(
-        'workspace:refresh',
-        { reason: 'bot_reply', conversationId: savedDoc.conversation.id },
-        { notifyAllRefresh: true }
-      );
+      if (shouldBroadcastLive) {
+        const assignedUid =
+          savedDoc.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone, scopeMeta));
+        broadcastToAgents(
+          'webhook:bot_reply',
+          {
+            conversationId: savedDoc.conversation.id,
+            contactId: savedDoc.conversation.contactId,
+            assignedAgentId: savedDoc.conversation.assignedAgentId,
+            assignedAgentName: savedDoc.conversation.assignedAgentName,
+            assignedTeam: savedDoc.conversation.assignedTeam,
+            toPhone: params.fromPhone,
+            contactName: params.contactName,
+            waMessageId: res.waMessageId,
+            type: 'document',
+            body: caption,
+            mediaUrl: docUrl,
+            mediaName: docName,
+            senderName: 'IVR Automation Bot',
+            timestamp: savedDoc.message.timestamp,
+            ...scopeMeta,
+          },
+          { targetAgentUid: assignedUid }
+        );
+        broadcastToAgents(
+          'workspace:refresh',
+          { reason: 'bot_reply', conversationId: savedDoc.conversation.id, ...scopeMeta },
+          { notifyAllRefresh: true }
+        );
+      }
       return true;
     }
 
@@ -619,6 +645,7 @@ async function evaluateIvrFlowForInbound(params: {
         `Connecting you to our ${team} specialists now. An online agent will reply shortly.`;
       const res = await sendWhatsAppGraphMessage({
         to: params.fromPhone,
+        phoneNumberId: targetPhoneNumberId || undefined,
         type: 'text',
         body: note,
       });
@@ -632,32 +659,37 @@ async function evaluateIvrFlowForInbound(params: {
         status: 'delivered',
         senderId: 'ivr_bot',
         senderName: 'IVR Routing Bot',
+        ...scopeMeta,
       });
-      const assignedUid = savedRoute.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone));
-      broadcastToAgents(
-        'webhook:bot_reply',
-        {
-          conversationId: savedRoute.conversation.id,
-          contactId: savedRoute.conversation.contactId,
-          assignedAgentId: savedRoute.conversation.assignedAgentId,
-          assignedAgentName: savedRoute.conversation.assignedAgentName,
-          assignedTeam: savedRoute.conversation.assignedTeam,
-          toPhone: params.fromPhone,
-          contactName: params.contactName,
-          waMessageId: res.waMessageId,
-          type: 'text',
-          body: note,
-          routeToTeam: team,
-          senderName: 'IVR Routing Bot',
-          timestamp: savedRoute.message.timestamp,
-        },
-        { targetAgentUid: assignedUid }
-      );
-      broadcastToAgents(
-        'workspace:refresh',
-        { reason: 'bot_reply', conversationId: savedRoute.conversation.id },
-        { notifyAllRefresh: true }
-      );
+      if (shouldBroadcastLive) {
+        const assignedUid =
+          savedRoute.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone, scopeMeta));
+        broadcastToAgents(
+          'webhook:bot_reply',
+          {
+            conversationId: savedRoute.conversation.id,
+            contactId: savedRoute.conversation.contactId,
+            assignedAgentId: savedRoute.conversation.assignedAgentId,
+            assignedAgentName: savedRoute.conversation.assignedAgentName,
+            assignedTeam: savedRoute.conversation.assignedTeam,
+            toPhone: params.fromPhone,
+            contactName: params.contactName,
+            waMessageId: res.waMessageId,
+            type: 'text',
+            body: note,
+            routeToTeam: team,
+            senderName: 'IVR Routing Bot',
+            timestamp: savedRoute.message.timestamp,
+            ...scopeMeta,
+          },
+          { targetAgentUid: assignedUid }
+        );
+        broadcastToAgents(
+          'workspace:refresh',
+          { reason: 'bot_reply', conversationId: savedRoute.conversation.id, ...scopeMeta },
+          { notifyAllRefresh: true }
+        );
+      }
       return true;
     }
 
@@ -671,6 +703,7 @@ async function evaluateIvrFlowForInbound(params: {
       'Thanks for messaging us! Our team is currently outside business hours and will reply shortly.';
     const reply = await sendWhatsAppGraphMessage({
       to: params.fromPhone,
+      phoneNumberId: targetPhoneNumberId || undefined,
       type: 'text',
       body: oooText,
     });
@@ -683,35 +716,41 @@ async function evaluateIvrFlowForInbound(params: {
       status: 'delivered',
       senderId: 'ivr_bot',
       senderName: 'IVR Business Hours Bot',
+      ...scopeMeta,
     });
-    const assignedUid = savedOoo.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone));
-    broadcastToAgents(
-      'webhook:bot_reply',
-      {
-        conversationId: savedOoo.conversation.id,
-        contactId: savedOoo.conversation.contactId,
-        assignedAgentId: savedOoo.conversation.assignedAgentId,
-        assignedAgentName: savedOoo.conversation.assignedAgentName,
-        assignedTeam: savedOoo.conversation.assignedTeam,
-        toPhone: params.fromPhone,
-        contactName: params.contactName,
-        waMessageId: reply.waMessageId,
-        type: 'text',
-        body: oooText,
-        senderName: 'IVR Business Hours Bot',
-        timestamp: savedOoo.message.timestamp,
-      },
-      { targetAgentUid: assignedUid }
-    );
-    broadcastToAgents(
-      'workspace:refresh',
-      { reason: 'bot_reply', conversationId: savedOoo.conversation.id },
-      { notifyAllRefresh: true }
-    );
+    if (shouldBroadcastLive) {
+      const assignedUid =
+        savedOoo.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone, scopeMeta));
+      broadcastToAgents(
+        'webhook:bot_reply',
+        {
+          conversationId: savedOoo.conversation.id,
+          contactId: savedOoo.conversation.contactId,
+          assignedAgentId: savedOoo.conversation.assignedAgentId,
+          assignedAgentName: savedOoo.conversation.assignedAgentName,
+          assignedTeam: savedOoo.conversation.assignedTeam,
+          toPhone: params.fromPhone,
+          contactName: params.contactName,
+          waMessageId: reply.waMessageId,
+          type: 'text',
+          body: oooText,
+          senderName: 'IVR Business Hours Bot',
+          timestamp: savedOoo.message.timestamp,
+          ...scopeMeta,
+        },
+        { targetAgentUid: assignedUid }
+      );
+      broadcastToAgents(
+        'workspace:refresh',
+        { reason: 'bot_reply', conversationId: savedOoo.conversation.id, ...scopeMeta },
+        { notifyAllRefresh: true }
+      );
+    }
     recordWebhookDiagnostic({
       method: 'POST',
       statusCode: 200,
       field: 'auto_reply',
+      phoneNumberId: targetPhoneNumberId || undefined,
       signatureStatus: 'SENT',
       summary: `Sent Out-of-Hours reply to ${params.fromPhone}`,
     });
@@ -791,6 +830,7 @@ async function evaluateIvrFlowForInbound(params: {
       if (due) {
         const greetRes = await sendWhatsAppGraphMessage({
           to: params.fromPhone,
+          phoneNumberId: targetPhoneNumberId || undefined,
           type: greetingDispatch.type,
           body: greetingDispatch.body,
           mediaUrl: greetingDispatch.mediaUrl,
@@ -809,9 +849,8 @@ async function evaluateIvrFlowForInbound(params: {
           status: 'delivered',
           senderId: 'ivr_bot',
           senderName: 'Greeting Bot',
+          ...scopeMeta,
         });
-        const assignedUid =
-          savedGreet.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone));
         await logActivity({
           type: 'greeting_sent',
           actorId: 'ivr_bot',
@@ -821,35 +860,41 @@ async function evaluateIvrFlowForInbound(params: {
           contactPhone: params.fromPhone,
           details: `Sent automatic Greeting (${greetingDispatch.type}) to ${params.contactName} (${params.fromPhone}).`,
         });
-        broadcastToAgents(
-          'webhook:bot_reply',
-          {
-            conversationId: savedGreet.conversation.id,
-            contactId: savedGreet.conversation.contactId,
-            assignedAgentId: savedGreet.conversation.assignedAgentId,
-            assignedAgentName: savedGreet.conversation.assignedAgentName,
-            assignedTeam: savedGreet.conversation.assignedTeam,
-            toPhone: params.fromPhone,
-            contactName: params.contactName,
-            waMessageId: greetRes.waMessageId,
-            type: greetingDispatch.type,
-            body: greetingDispatch.body,
-            mediaUrl: greetingDispatch.mediaUrl,
-            mediaName: greetingDispatch.mediaName,
-            senderName: 'Greeting Bot',
-            timestamp: savedGreet.message.timestamp,
-          },
-          { targetAgentUid: assignedUid }
-        );
-        broadcastToAgents(
-          'workspace:refresh',
-          { reason: 'bot_reply', conversationId: savedGreet.conversation.id },
-          { notifyAllRefresh: true }
-        );
+        if (shouldBroadcastLive) {
+          const assignedUid =
+            savedGreet.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone, scopeMeta));
+          broadcastToAgents(
+            'webhook:bot_reply',
+            {
+              conversationId: savedGreet.conversation.id,
+              contactId: savedGreet.conversation.contactId,
+              assignedAgentId: savedGreet.conversation.assignedAgentId,
+              assignedAgentName: savedGreet.conversation.assignedAgentName,
+              assignedTeam: savedGreet.conversation.assignedTeam,
+              toPhone: params.fromPhone,
+              contactName: params.contactName,
+              waMessageId: greetRes.waMessageId,
+              type: greetingDispatch.type,
+              body: greetingDispatch.body,
+              mediaUrl: greetingDispatch.mediaUrl,
+              mediaName: greetingDispatch.mediaName,
+              senderName: 'Greeting Bot',
+              timestamp: savedGreet.message.timestamp,
+              ...scopeMeta,
+            },
+            { targetAgentUid: assignedUid }
+          );
+          broadcastToAgents(
+            'workspace:refresh',
+            { reason: 'bot_reply', conversationId: savedGreet.conversation.id, ...scopeMeta },
+            { notifyAllRefresh: true }
+          );
+        }
         recordWebhookDiagnostic({
           method: 'POST',
           statusCode: 200,
           field: 'auto_reply',
+          phoneNumberId: targetPhoneNumberId || undefined,
           signatureStatus: 'SENT',
           summary: `Greeting (${greetingDispatch.type}) sent to ${params.fromPhone} (${greetRes.mode})`,
         });
@@ -885,6 +930,7 @@ async function evaluateIvrFlowForInbound(params: {
 
       const res = await sendWhatsAppGraphMessage({
         to: params.fromPhone,
+        phoneNumberId: targetPhoneNumberId || undefined,
         type: ruleDispatch.type,
         body: ruleDispatch.body,
         mediaUrl: ruleDispatch.mediaUrl,
@@ -903,39 +949,44 @@ async function evaluateIvrFlowForInbound(params: {
         status: 'delivered',
         senderId: 'ivr_bot',
         senderName: `Keyword Bot (${rule.label})`,
+        ...scopeMeta,
       });
-      const assignedUid =
-        savedRule.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone));
-      broadcastToAgents(
-        'webhook:bot_reply',
-        {
-          conversationId: savedRule.conversation.id,
-          contactId: savedRule.conversation.contactId,
-          assignedAgentId: savedRule.conversation.assignedAgentId,
-          assignedAgentName: savedRule.conversation.assignedAgentName,
-          assignedTeam: savedRule.conversation.assignedTeam,
-          toPhone: params.fromPhone,
-          contactName: params.contactName,
-          waMessageId: res.waMessageId,
-          type: ruleDispatch.type,
-          body: ruleDispatch.body,
-          mediaUrl: ruleDispatch.mediaUrl,
-          mediaName: ruleDispatch.mediaName,
-          routeToTeam: rule.routeTeam || undefined,
-          senderName: `Keyword Bot (${rule.label})`,
-          timestamp: savedRule.message.timestamp,
-        },
-        { targetAgentUid: assignedUid }
-      );
-      broadcastToAgents(
-        'workspace:refresh',
-        { reason: 'bot_reply', conversationId: savedRule.conversation.id },
-        { notifyAllRefresh: true }
-      );
+      if (shouldBroadcastLive) {
+        const assignedUid =
+          savedRule.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone, scopeMeta));
+        broadcastToAgents(
+          'webhook:bot_reply',
+          {
+            conversationId: savedRule.conversation.id,
+            contactId: savedRule.conversation.contactId,
+            assignedAgentId: savedRule.conversation.assignedAgentId,
+            assignedAgentName: savedRule.conversation.assignedAgentName,
+            assignedTeam: savedRule.conversation.assignedTeam,
+            toPhone: params.fromPhone,
+            contactName: params.contactName,
+            waMessageId: res.waMessageId,
+            type: ruleDispatch.type,
+            body: ruleDispatch.body,
+            mediaUrl: ruleDispatch.mediaUrl,
+            mediaName: ruleDispatch.mediaName,
+            routeToTeam: rule.routeTeam || undefined,
+            senderName: `Keyword Bot (${rule.label})`,
+            timestamp: savedRule.message.timestamp,
+            ...scopeMeta,
+          },
+          { targetAgentUid: assignedUid }
+        );
+        broadcastToAgents(
+          'workspace:refresh',
+          { reason: 'bot_reply', conversationId: savedRule.conversation.id, ...scopeMeta },
+          { notifyAllRefresh: true }
+        );
+      }
       recordWebhookDiagnostic({
         method: 'POST',
         statusCode: 200,
         field: 'auto_reply',
+        phoneNumberId: targetPhoneNumberId || undefined,
         signatureStatus: 'SENT',
         summary: `Keyword rule "${rule.label}" (${ruleDispatch.type}) matched "${params.text.slice(0, 40)}" → replied to ${params.fromPhone} (${res.mode})`,
       });
@@ -975,6 +1026,7 @@ async function evaluateIvrFlowForInbound(params: {
         'Welcome to VoxCloud! Please choose a department below so we can route you instantly.';
       const res = await sendWhatsAppGraphMessage({
         to: params.fromPhone,
+        phoneNumberId: targetPhoneNumberId || undefined,
         type: 'interactive',
         interactive: {
           kind: 'button',
@@ -1001,36 +1053,42 @@ async function evaluateIvrFlowForInbound(params: {
         status: 'delivered',
         senderId: 'ivr_bot',
         senderName: 'IVR Welcome Bot',
+        ...scopeMeta,
       });
-      const assignedUid = savedBtn.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone));
-      broadcastToAgents(
-        'webhook:bot_reply',
-        {
-          conversationId: savedBtn.conversation.id,
-          contactId: savedBtn.conversation.contactId,
-          assignedAgentId: savedBtn.conversation.assignedAgentId,
-          assignedAgentName: savedBtn.conversation.assignedAgentName,
-          assignedTeam: savedBtn.conversation.assignedTeam,
-          toPhone: params.fromPhone,
-          contactName: params.contactName,
-          waMessageId: res.waMessageId,
-          type: 'interactive',
-          body,
-          interactiveData,
-          senderName: 'IVR Welcome Bot',
-          timestamp: savedBtn.message.timestamp,
-        },
-        { targetAgentUid: assignedUid }
-      );
-      broadcastToAgents(
-        'workspace:refresh',
-        { reason: 'bot_reply', conversationId: savedBtn.conversation.id },
-        { notifyAllRefresh: true }
-      );
+      if (shouldBroadcastLive) {
+        const assignedUid =
+          savedBtn.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone, scopeMeta));
+        broadcastToAgents(
+          'webhook:bot_reply',
+          {
+            conversationId: savedBtn.conversation.id,
+            contactId: savedBtn.conversation.contactId,
+            assignedAgentId: savedBtn.conversation.assignedAgentId,
+            assignedAgentName: savedBtn.conversation.assignedAgentName,
+            assignedTeam: savedBtn.conversation.assignedTeam,
+            toPhone: params.fromPhone,
+            contactName: params.contactName,
+            waMessageId: res.waMessageId,
+            type: 'interactive',
+            body,
+            interactiveData,
+            senderName: 'IVR Welcome Bot',
+            timestamp: savedBtn.message.timestamp,
+            ...scopeMeta,
+          },
+          { targetAgentUid: assignedUid }
+        );
+        broadcastToAgents(
+          'workspace:refresh',
+          { reason: 'bot_reply', conversationId: savedBtn.conversation.id, ...scopeMeta },
+          { notifyAllRefresh: true }
+        );
+      }
       recordWebhookDiagnostic({
         method: 'POST',
         statusCode: 200,
         field: 'auto_reply',
+        phoneNumberId: targetPhoneNumberId || undefined,
         signatureStatus: 'SENT',
         summary: `IVR Welcome Menu triggered by "${params.text.slice(0, 30)}" → sent to ${params.fromPhone} (${res.mode})`,
       });
@@ -1045,6 +1103,7 @@ async function evaluateIvrFlowForInbound(params: {
         menuNode.config.bodyText || 'Welcome! Open the menu below to choose how we can assist you.';
       const res = await sendWhatsAppGraphMessage({
         to: params.fromPhone,
+        phoneNumberId: targetPhoneNumberId || undefined,
         type: 'interactive',
         interactive: {
           kind: 'list',
@@ -1071,32 +1130,37 @@ async function evaluateIvrFlowForInbound(params: {
         status: 'delivered',
         senderId: 'ivr_bot',
         senderName: 'IVR Welcome Bot',
+        ...scopeMeta,
       });
-      const assignedUid = savedList.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone));
-      broadcastToAgents(
-        'webhook:bot_reply',
-        {
-          conversationId: savedList.conversation.id,
-          contactId: savedList.conversation.contactId,
-          assignedAgentId: savedList.conversation.assignedAgentId,
-          assignedAgentName: savedList.conversation.assignedAgentName,
-          assignedTeam: savedList.conversation.assignedTeam,
-          toPhone: params.fromPhone,
-          contactName: params.contactName,
-          waMessageId: res.waMessageId,
-          type: 'interactive',
-          body,
-          interactiveData,
-          senderName: 'IVR Welcome Bot',
-          timestamp: savedList.message.timestamp,
-        },
-        { targetAgentUid: assignedUid }
-      );
-      broadcastToAgents(
-        'workspace:refresh',
-        { reason: 'bot_reply', conversationId: savedList.conversation.id },
-        { notifyAllRefresh: true }
-      );
+      if (shouldBroadcastLive) {
+        const assignedUid =
+          savedList.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone, scopeMeta));
+        broadcastToAgents(
+          'webhook:bot_reply',
+          {
+            conversationId: savedList.conversation.id,
+            contactId: savedList.conversation.contactId,
+            assignedAgentId: savedList.conversation.assignedAgentId,
+            assignedAgentName: savedList.conversation.assignedAgentName,
+            assignedTeam: savedList.conversation.assignedTeam,
+            toPhone: params.fromPhone,
+            contactName: params.contactName,
+            waMessageId: res.waMessageId,
+            type: 'interactive',
+            body,
+            interactiveData,
+            senderName: 'IVR Welcome Bot',
+            timestamp: savedList.message.timestamp,
+            ...scopeMeta,
+          },
+          { targetAgentUid: assignedUid }
+        );
+        broadcastToAgents(
+          'workspace:refresh',
+          { reason: 'bot_reply', conversationId: savedList.conversation.id, ...scopeMeta },
+          { notifyAllRefresh: true }
+        );
+      }
       return;
     }
   }
@@ -1112,6 +1176,7 @@ async function evaluateIvrFlowForInbound(params: {
     if (aiMatch.matched && aiMatch.replyText) {
       const res = await sendWhatsAppGraphMessage({
         to: params.fromPhone,
+        phoneNumberId: targetPhoneNumberId || undefined,
         type: 'text',
         body: aiMatch.replyText,
       });
@@ -1131,36 +1196,42 @@ async function evaluateIvrFlowForInbound(params: {
         status: 'delivered',
         senderId: 'ivr_bot',
         senderName: botSenderName,
+        ...scopeMeta,
       });
-      const assignedUid = savedAi.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone));
-      broadcastToAgents(
-        'webhook:bot_reply',
-        {
-          conversationId: savedAi.conversation.id,
-          contactId: savedAi.conversation.contactId,
-          assignedAgentId: savedAi.conversation.assignedAgentId,
-          assignedAgentName: savedAi.conversation.assignedAgentName,
-          assignedTeam: savedAi.conversation.assignedTeam,
-          toPhone: params.fromPhone,
-          contactName: params.contactName,
-          waMessageId: res.waMessageId,
-          type: 'text',
-          body: aiMatch.replyText,
-          routeToTeam: aiMatch.routeToTeam,
-          senderName: botSenderName,
-          timestamp: savedAi.message.timestamp,
-        },
-        { targetAgentUid: assignedUid }
-      );
-      broadcastToAgents(
-        'workspace:refresh',
-        { reason: 'bot_reply', conversationId: savedAi.conversation.id },
-        { notifyAllRefresh: true }
-      );
+      if (shouldBroadcastLive) {
+        const assignedUid =
+          savedAi.conversation.assignedAgentId || (await getAssignedAgentForPhone(params.fromPhone, scopeMeta));
+        broadcastToAgents(
+          'webhook:bot_reply',
+          {
+            conversationId: savedAi.conversation.id,
+            contactId: savedAi.conversation.contactId,
+            assignedAgentId: savedAi.conversation.assignedAgentId,
+            assignedAgentName: savedAi.conversation.assignedAgentName,
+            assignedTeam: savedAi.conversation.assignedTeam,
+            toPhone: params.fromPhone,
+            contactName: params.contactName,
+            waMessageId: res.waMessageId,
+            type: 'text',
+            body: aiMatch.replyText,
+            routeToTeam: aiMatch.routeToTeam,
+            senderName: botSenderName,
+            timestamp: savedAi.message.timestamp,
+            ...scopeMeta,
+          },
+          { targetAgentUid: assignedUid }
+        );
+        broadcastToAgents(
+          'workspace:refresh',
+          { reason: 'bot_reply', conversationId: savedAi.conversation.id, ...scopeMeta },
+          { notifyAllRefresh: true }
+        );
+      }
       recordWebhookDiagnostic({
         method: 'POST',
         statusCode: 200,
         field: 'auto_reply',
+        phoneNumberId: targetPhoneNumberId || undefined,
         signatureStatus: 'SENT',
         summary: `${aiMatch.source} replied to ${params.fromPhone} (${res.mode})`,
       });
@@ -1170,6 +1241,9 @@ async function evaluateIvrFlowForInbound(params: {
 
 async function processMetaWebhookPayload(payload: Record<string, unknown>, isSimulated: boolean): Promise<void> {
   const entries = Array.isArray(payload.entry) ? payload.entry : [];
+  const activePhoneNumberId = getActivePhoneNumberId();
+  const activeWaId = getActiveWhatsAppAccountId() || 'default';
+  const hasConfiguredAccounts = hasAnyConfiguredWhatsAppAccount();
 
   for (const entry of entries) {
     const changes = Array.isArray((entry as { changes?: unknown[] }).changes)
@@ -1179,506 +1253,581 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
     for (const change of changes) {
       const field = change.field;
       const value = change.value || {};
+      const metadataObj = (value.metadata || {}) as {
+        phone_number_id?: string;
+        display_phone_number?: string;
+      };
+      const incomingPhoneNumberId = String(metadataObj.phone_number_id || '').trim();
 
-      if (field === 'messages') {
-        const contacts = Array.isArray(value.contacts)
-          ? (value.contacts as Array<{ wa_id?: string; profile?: { name?: string } }>)
-          : [];
-        const contactNameMap = new Map<string, string>();
-        for (const c of contacts) {
-          if (c.wa_id) {
-            contactNameMap.set(c.wa_id, c.profile?.name || c.wa_id);
+      // Strict Phone Number ID isolation for all phone-scoped webhook fields:
+      // Messages/calls only appear live when they arrive for the matching active Phone Number ID.
+      // Webhooks for an unknown/unconfigured Phone Number ID are safely ignored.
+      if (field === 'messages' || field === 'smb_message_echoes' || field === 'calls') {
+        let targetWaId = activeWaId;
+        let targetPhoneNumberId = incomingPhoneNumberId || activePhoneNumberId;
+        let isActivePhoneMatch = true;
+
+        if (!isSimulated && incomingPhoneNumberId) {
+          const matchedAcct = findWhatsAppAccountByPhoneNumberId(incomingPhoneNumberId);
+          if (hasConfiguredAccounts && !matchedAcct) {
+            recordWebhookDiagnostic({
+              method: 'POST',
+              statusCode: 200,
+              field: field || 'unknown',
+              phoneNumberId: incomingPhoneNumberId,
+              signatureStatus: 'FILTERED',
+              summary: `Ignored ${field} webhook: Phone Number ID ${incomingPhoneNumberId} does not match configured Phone Number ID (${activePhoneNumberId || 'none'}).`,
+            });
+            continue;
           }
+          if (matchedAcct) {
+            targetWaId = matchedAcct.id;
+            targetPhoneNumberId = matchedAcct.phoneNumberId;
+            isActivePhoneMatch =
+              !activePhoneNumberId || matchedAcct.phoneNumberId === activePhoneNumberId;
+          } else {
+            isActivePhoneMatch =
+              !activePhoneNumberId || incomingPhoneNumberId === activePhoneNumberId;
+          }
+        } else if (isSimulated && incomingPhoneNumberId && activePhoneNumberId) {
+          isActivePhoneMatch =
+            incomingPhoneNumberId === activePhoneNumberId ||
+            incomingPhoneNumberId === 'SIM_PHONE_ID';
         }
 
-        const messages = Array.isArray(value.messages)
-          ? (value.messages as Array<Record<string, unknown>>)
-          : [];
+        const scopeMeta = {
+          whatsappAccountId: targetWaId,
+          ...(targetPhoneNumberId ? { phoneNumberId: targetPhoneNumberId } : {}),
+        };
 
-        for (const m of messages) {
-          const fromPhone = String(m.from || '');
-          const waMessageId = String(m.id || `wamid.${Date.now()}`);
-          const msgType = String(m.type || 'text');
-          const contactName = contactNameMap.get(fromPhone) || `+${fromPhone}`;
-
-          let body = '';
-          let selectedOptionId: string | undefined;
-          let selectedOptionTitle: string | undefined;
-          let mediaUrl: string | undefined;
-          let mediaName: string | undefined;
-
-          if (msgType === 'text') {
-            body = String((m.text as { body?: string } | undefined)?.body || '');
-          } else if (msgType === 'interactive') {
-            const interactive = m.interactive as {
-              type?: string;
-              button_reply?: { id?: string; title?: string };
-              list_reply?: { id?: string; title?: string };
-              call_permission_reply?: { response?: string };
-            };
-            if (interactive?.button_reply) {
-              selectedOptionId = interactive.button_reply.id;
-              selectedOptionTitle = interactive.button_reply.title;
-              body = selectedOptionTitle || selectedOptionId || 'Button selected';
-            } else if (interactive?.list_reply) {
-              selectedOptionId = interactive.list_reply.id;
-              selectedOptionTitle = interactive.list_reply.title;
-              body = selectedOptionTitle || selectedOptionId || 'Menu option selected';
-            } else if (interactive?.call_permission_reply) {
-              const accepted = interactive.call_permission_reply.response === 'accept';
-              const permPhone = fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`;
-              const assignedPermUid = await getAssignedAgentForPhone(permPhone);
-              broadcastToAgents(
-                'webhook:call_permission',
-                {
-                  fromPhone: permPhone,
-                  contactName,
-                  granted: accepted,
-                  expiresAt: accepted ? Date.now() + 7 * 24 * 60 * 60 * 1000 : undefined,
-                },
-                { targetAgentUid: assignedPermUid, notifyAllRefresh: !assignedPermUid }
-              );
-              body = accepted
-                ? 'Customer granted WhatsApp call permission (valid 7 days).'
-                : 'Customer declined WhatsApp call permission.';
+        if (field === 'messages') {
+          const contacts = Array.isArray(value.contacts)
+            ? (value.contacts as Array<{ wa_id?: string; profile?: { name?: string } }>)
+            : [];
+          const contactNameMap = new Map<string, string>();
+          for (const c of contacts) {
+            if (c.wa_id) {
+              contactNameMap.set(c.wa_id, c.profile?.name || c.wa_id);
             }
-          } else if (msgType === 'button') {
-            const btn = m.button as { text?: string; payload?: string } | undefined;
-            selectedOptionId = btn?.payload;
-            selectedOptionTitle = btn?.text;
-            body = btn?.text || btn?.payload || 'Quick reply button tapped';
-          } else if (msgType === 'image') {
-            const img = m.image as
-              | { id?: string; caption?: string; link?: string; mime_type?: string }
-              | undefined;
-            body = img?.caption || 'Image attachment';
-            const imgId = img?.id && isValidWhatsAppMediaId(img.id) ? img.id : '';
-            mediaUrl = img?.link || (imgId ? `/api/whatsapp/media/${encodeURIComponent(imgId)}` : undefined);
-            mediaName = inferMediaFilename(img?.mime_type, 'image');
-            if (imgId && !isSimulated) {
-              void downloadWhatsAppMedia(imgId).catch(() => {});
-            }
-          } else if (msgType === 'document') {
-            const docObj = m.document as
-              | { id?: string; caption?: string; filename?: string; link?: string; mime_type?: string }
-              | undefined;
-            mediaName = inferMediaFilename(docObj?.mime_type, 'document', docObj?.filename);
-            body = docObj?.caption || mediaName || 'Document attachment';
-            const docId = docObj?.id && isValidWhatsAppMediaId(docObj.id) ? docObj.id : '';
-            mediaUrl = docObj?.link || (docId ? `/api/whatsapp/media/${encodeURIComponent(docId)}` : undefined);
-            if (docId && !isSimulated) {
-              void downloadWhatsAppMedia(docId).catch(() => {});
-            }
-          } else if (msgType === 'audio') {
-            const aud = m.audio as
-              | { id?: string; link?: string; mime_type?: string; voice?: boolean }
-              | undefined;
-            body = aud?.voice ? 'Voice note' : 'Audio attachment';
-            const audId = aud?.id && isValidWhatsAppMediaId(aud.id) ? aud.id : '';
-            mediaUrl = aud?.link || (audId ? `/api/whatsapp/media/${encodeURIComponent(audId)}` : undefined);
-            mediaName = inferMediaFilename(aud?.mime_type, 'audio');
-            if (audId && !isSimulated) {
-              void downloadWhatsAppMedia(audId).catch(() => {});
-            }
-          } else if (msgType === 'video') {
-            const vid = m.video as
-              | { id?: string; caption?: string; link?: string; mime_type?: string }
-              | undefined;
-            body = vid?.caption || 'Video attachment';
-            const vidId = vid?.id && isValidWhatsAppMediaId(vid.id) ? vid.id : '';
-            mediaUrl = vid?.link || (vidId ? `/api/whatsapp/media/${encodeURIComponent(vidId)}` : undefined);
-            mediaName = inferMediaFilename(vid?.mime_type, 'video');
-            if (vidId && !isSimulated) {
-              void downloadWhatsAppMedia(vidId).catch(() => {});
-            }
-          } else if (msgType === 'sticker') {
-            const stk = m.sticker as
-              | { id?: string; link?: string; mime_type?: string }
-              | undefined;
-            body = 'Sticker';
-            const stkId = stk?.id && isValidWhatsAppMediaId(stk.id) ? stk.id : '';
-            mediaUrl = stk?.link || (stkId ? `/api/whatsapp/media/${encodeURIComponent(stkId)}` : undefined);
-            mediaName = inferMediaFilename(stk?.mime_type, 'sticker');
-            if (stkId && !isSimulated) {
-              void downloadWhatsAppMedia(stkId).catch(() => {});
-            }
-          } else if (msgType === 'location') {
-            const loc = m.location as { name?: string; address?: string; latitude?: number; longitude?: number } | undefined;
-            body = loc?.name || loc?.address || `Location (${loc?.latitude ?? ''}, ${loc?.longitude ?? ''})`;
-          } else if (msgType === 'reaction') {
-            const react = m.reaction as { emoji?: string } | undefined;
-            body = react?.emoji ? `Reacted with ${react.emoji}` : 'Removed reaction';
-          } else if (msgType === 'contacts') {
-            body = 'Shared a contact card';
-          } else if (msgType === 'order') {
-            body = 'Sent a WhatsApp catalog order';
-          } else {
-            body = `Received WhatsApp ${msgType} message`;
           }
 
-          if (!body.trim()) {
-            body = `Received WhatsApp ${msgType} message`;
-          }
+          const messages = Array.isArray(value.messages)
+            ? (value.messages as Array<Record<string, unknown>>)
+            : [];
 
-          const normalizedFrom = fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`;
-          const mappedType =
-            msgType === 'interactive'
-              ? 'text'
-              : msgType === 'sticker'
-              ? 'image'
-              : msgType;
-          const safeMsgType = (
-            ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'].includes(
-              mappedType
-            )
-              ? mappedType
-              : 'text'
-          ) as Message['type'];
+          for (const m of messages) {
+            const fromPhone = String(m.from || '');
+            const waMessageId = String(m.id || `wamid.${Date.now()}`);
+            const msgType = String(m.type || 'text');
+            const contactName = contactNameMap.get(fromPhone) || `+${fromPhone}`;
 
-          const saved = await recordInboundWebhookMessageInWorkspace({
-            waMessageId,
-            fromPhone: normalizedFrom,
-            contactName,
-            type: safeMsgType,
-            body,
-            mediaUrl,
-            mediaName,
-            timestamp: Date.now(),
-            selectedOptionId,
-          });
+            let body = '';
+            let selectedOptionId: string | undefined;
+            let selectedOptionTitle: string | undefined;
+            let mediaUrl: string | undefined;
+            let mediaName: string | undefined;
 
-          broadcastToAgents(
-            'webhook:message',
-            {
-              conversationId: saved.conversation.id,
-              contactId: saved.conversation.contactId,
-              assignedAgentId: saved.conversation.assignedAgentId,
-              assignedAgentName: saved.conversation.assignedAgentName,
-              assignedTeam: saved.conversation.assignedTeam,
-              unreadCount: saved.conversation.unreadCount,
+            if (msgType === 'text') {
+              body = String((m.text as { body?: string } | undefined)?.body || '');
+            } else if (msgType === 'interactive') {
+              const interactive = m.interactive as {
+                type?: string;
+                button_reply?: { id?: string; title?: string };
+                list_reply?: { id?: string; title?: string };
+                call_permission_reply?: { response?: string };
+              };
+              if (interactive?.button_reply) {
+                selectedOptionId = interactive.button_reply.id;
+                selectedOptionTitle = interactive.button_reply.title;
+                body = selectedOptionTitle || selectedOptionId || 'Button selected';
+              } else if (interactive?.list_reply) {
+                selectedOptionId = interactive.list_reply.id;
+                selectedOptionTitle = interactive.list_reply.title;
+                body = selectedOptionTitle || selectedOptionId || 'Menu option selected';
+              } else if (interactive?.call_permission_reply) {
+                const accepted = interactive.call_permission_reply.response === 'accept';
+                const permPhone = fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`;
+                if (isActivePhoneMatch) {
+                  const assignedPermUid = await getAssignedAgentForPhone(permPhone, scopeMeta);
+                  broadcastToAgents(
+                    'webhook:call_permission',
+                    {
+                      fromPhone: permPhone,
+                      contactName,
+                      granted: accepted,
+                      expiresAt: accepted ? Date.now() + 7 * 24 * 60 * 60 * 1000 : undefined,
+                      ...scopeMeta,
+                    },
+                    { targetAgentUid: assignedPermUid, notifyAllRefresh: !assignedPermUid }
+                  );
+                }
+                body = accepted
+                  ? 'Customer granted WhatsApp call permission (valid 7 days).'
+                  : 'Customer declined WhatsApp call permission.';
+              }
+            } else if (msgType === 'button') {
+              const btn = m.button as { text?: string; payload?: string } | undefined;
+              selectedOptionId = btn?.payload;
+              selectedOptionTitle = btn?.text;
+              body = btn?.text || btn?.payload || 'Quick reply button tapped';
+            } else if (msgType === 'image') {
+              const img = m.image as
+                | { id?: string; caption?: string; link?: string; mime_type?: string }
+                | undefined;
+              body = img?.caption || 'Image attachment';
+              const imgId = img?.id && isValidWhatsAppMediaId(img.id) ? img.id : '';
+              mediaUrl = img?.link || (imgId ? `/api/whatsapp/media/${encodeURIComponent(imgId)}` : undefined);
+              mediaName = inferMediaFilename(img?.mime_type, 'image');
+              if (imgId && !isSimulated) {
+                void downloadWhatsAppMedia(imgId, targetPhoneNumberId || undefined).catch(() => {});
+              }
+            } else if (msgType === 'document') {
+              const docObj = m.document as
+                | { id?: string; caption?: string; filename?: string; link?: string; mime_type?: string }
+                | undefined;
+              mediaName = inferMediaFilename(docObj?.mime_type, 'document', docObj?.filename);
+              body = docObj?.caption || mediaName || 'Document attachment';
+              const docId = docObj?.id && isValidWhatsAppMediaId(docObj.id) ? docObj.id : '';
+              mediaUrl = docObj?.link || (docId ? `/api/whatsapp/media/${encodeURIComponent(docId)}` : undefined);
+              if (docId && !isSimulated) {
+                void downloadWhatsAppMedia(docId, targetPhoneNumberId || undefined).catch(() => {});
+              }
+            } else if (msgType === 'audio') {
+              const aud = m.audio as
+                | { id?: string; link?: string; mime_type?: string; voice?: boolean }
+                | undefined;
+              body = aud?.voice ? 'Voice note' : 'Audio attachment';
+              const audId = aud?.id && isValidWhatsAppMediaId(aud.id) ? aud.id : '';
+              mediaUrl = aud?.link || (audId ? `/api/whatsapp/media/${encodeURIComponent(audId)}` : undefined);
+              mediaName = inferMediaFilename(aud?.mime_type, 'audio');
+              if (audId && !isSimulated) {
+                void downloadWhatsAppMedia(audId, targetPhoneNumberId || undefined).catch(() => {});
+              }
+            } else if (msgType === 'video') {
+              const vid = m.video as
+                | { id?: string; caption?: string; link?: string; mime_type?: string }
+                | undefined;
+              body = vid?.caption || 'Video attachment';
+              const vidId = vid?.id && isValidWhatsAppMediaId(vid.id) ? vid.id : '';
+              mediaUrl = vid?.link || (vidId ? `/api/whatsapp/media/${encodeURIComponent(vidId)}` : undefined);
+              mediaName = inferMediaFilename(vid?.mime_type, 'video');
+              if (vidId && !isSimulated) {
+                void downloadWhatsAppMedia(vidId, targetPhoneNumberId || undefined).catch(() => {});
+              }
+            } else if (msgType === 'sticker') {
+              const stk = m.sticker as
+                | { id?: string; link?: string; mime_type?: string }
+                | undefined;
+              body = 'Sticker';
+              const stkId = stk?.id && isValidWhatsAppMediaId(stk.id) ? stk.id : '';
+              mediaUrl = stk?.link || (stkId ? `/api/whatsapp/media/${encodeURIComponent(stkId)}` : undefined);
+              mediaName = inferMediaFilename(stk?.mime_type, 'sticker');
+              if (stkId && !isSimulated) {
+                void downloadWhatsAppMedia(stkId, targetPhoneNumberId || undefined).catch(() => {});
+              }
+            } else if (msgType === 'location') {
+              const loc = m.location as { name?: string; address?: string; latitude?: number; longitude?: number } | undefined;
+              body = loc?.name || loc?.address || `Location (${loc?.latitude ?? ''}, ${loc?.longitude ?? ''})`;
+            } else if (msgType === 'reaction') {
+              const react = m.reaction as { emoji?: string } | undefined;
+              body = react?.emoji ? `Reacted with ${react.emoji}` : 'Removed reaction';
+            } else if (msgType === 'contacts') {
+              body = 'Shared a contact card';
+            } else if (msgType === 'order') {
+              body = 'Sent a WhatsApp catalog order';
+            } else {
+              body = `Received WhatsApp ${msgType} message`;
+            }
+
+            if (!body.trim()) {
+              body = `Received WhatsApp ${msgType} message`;
+            }
+
+            const normalizedFrom = fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`;
+            const mappedType =
+              msgType === 'interactive'
+                ? 'text'
+                : msgType === 'sticker'
+                ? 'image'
+                : msgType;
+            const safeMsgType = (
+              ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'].includes(
+                mappedType
+              )
+                ? mappedType
+                : 'text'
+            ) as Message['type'];
+
+            const saved = await recordInboundWebhookMessageInWorkspace({
               waMessageId,
               fromPhone: normalizedFrom,
-              contactName: saved.conversation.contactName || contactName,
+              contactName,
               type: safeMsgType,
               body,
               mediaUrl,
               mediaName,
+              timestamp: Date.now(),
               selectedOptionId,
-              selectedOptionTitle,
-              timestamp: saved.message.timestamp,
-              isSimulated,
-            },
-            { targetAgentUid: saved.conversation.assignedAgentId || null }
-          );
-          broadcastToAgents(
-            'workspace:refresh',
-            { reason: 'inbound_message', conversationId: saved.conversation.id },
-            { notifyAllRefresh: true }
-          );
+              ...scopeMeta,
+            });
 
-          try {
-            await evaluateIvrFlowForInbound({
-              fromPhone: normalizedFrom,
-              contactName,
-              text: body,
-              selectedOptionId,
-              selectedOptionTitle,
-            });
-          } catch (ivrErr) {
-            const errMsg = ivrErr instanceof Error ? ivrErr.message : 'Auto-reply send failed';
-            console.warn('IVR evaluation skipped/rejected by Meta:', errMsg);
-            recordWebhookDiagnostic({
-              method: 'POST',
-              statusCode: 400,
-              field: 'auto_reply',
-              signatureStatus: 'ERROR',
-              summary: `Auto-reply failed for ${normalizedFrom}: ${errMsg.slice(0, 180)}`,
-            });
+            if (isActivePhoneMatch) {
+              broadcastToAgents(
+                'webhook:message',
+                {
+                  conversationId: saved.conversation.id,
+                  contactId: saved.conversation.contactId,
+                  assignedAgentId: saved.conversation.assignedAgentId,
+                  assignedAgentName: saved.conversation.assignedAgentName,
+                  assignedTeam: saved.conversation.assignedTeam,
+                  unreadCount: saved.conversation.unreadCount,
+                  waMessageId,
+                  fromPhone: normalizedFrom,
+                  contactName: saved.conversation.contactName || contactName,
+                  type: safeMsgType,
+                  body,
+                  mediaUrl,
+                  mediaName,
+                  selectedOptionId,
+                  selectedOptionTitle,
+                  timestamp: saved.message.timestamp,
+                  isSimulated,
+                  ...scopeMeta,
+                },
+                { targetAgentUid: saved.conversation.assignedAgentId || null }
+              );
+              broadcastToAgents(
+                'workspace:refresh',
+                { reason: 'inbound_message', conversationId: saved.conversation.id, ...scopeMeta },
+                { notifyAllRefresh: true }
+              );
+            }
+
+            try {
+              await evaluateIvrFlowForInbound({
+                fromPhone: normalizedFrom,
+                contactName,
+                text: body,
+                selectedOptionId,
+                selectedOptionTitle,
+                phoneNumberId: targetPhoneNumberId || undefined,
+                whatsappAccountId: targetWaId,
+                isActivePhoneMatch,
+              });
+            } catch (ivrErr) {
+              const errMsg = ivrErr instanceof Error ? ivrErr.message : 'Auto-reply send failed';
+              console.warn('IVR evaluation skipped/rejected by Meta:', errMsg);
+              recordWebhookDiagnostic({
+                method: 'POST',
+                statusCode: 400,
+                field: 'auto_reply',
+                phoneNumberId: targetPhoneNumberId || undefined,
+                signatureStatus: 'ERROR',
+                summary: `Auto-reply failed for ${normalizedFrom}: ${errMsg.slice(0, 180)}`,
+              });
+            }
+          }
+
+          const statuses = Array.isArray(value.statuses)
+            ? (value.statuses as Array<{
+                id?: string;
+                status?: string;
+                recipient_id?: string;
+                errors?: Array<{
+                  code?: number;
+                  title?: string;
+                  message?: string;
+                  error_data?: { details?: string };
+                }>;
+              }>)
+            : [];
+
+          for (const st of statuses) {
+            if (st.id && st.status) {
+              const firstErr = st.errors?.[0];
+              const errorMessage = firstErr
+                ? `#${firstErr.code || ''} ${firstErr.title || firstErr.message || 'Delivery failed'}${
+                    firstErr.error_data?.details ? ` — ${firstErr.error_data.details}` : ''
+                  }`.trim()
+                : undefined;
+
+              await updateMessageStatusInWorkspace(
+                st.id,
+                st.status as Message['status'],
+                errorMessage
+              );
+
+              if (isActivePhoneMatch) {
+                const targetUid = st.recipient_id
+                  ? await getAssignedAgentForPhone(st.recipient_id, scopeMeta)
+                  : null;
+
+                broadcastToAgents(
+                  'webhook:status',
+                  {
+                    waMessageId: st.id,
+                    status: st.status,
+                    recipientId: st.recipient_id,
+                    errorMessage,
+                    timestamp: Date.now(),
+                    ...scopeMeta,
+                  },
+                  { targetAgentUid: targetUid }
+                );
+                broadcastToAgents(
+                  'workspace:refresh',
+                  { reason: 'message_status', waMessageId: st.id, ...scopeMeta },
+                  { notifyAllRefresh: true }
+                );
+              }
+            }
           }
         }
 
-        const statuses = Array.isArray(value.statuses)
-          ? (value.statuses as Array<{
-              id?: string;
-              status?: string;
-              recipient_id?: string;
-              errors?: Array<{
-                code?: number;
-                title?: string;
-                message?: string;
-                error_data?: { details?: string };
-              }>;
-            }>)
-          : [];
+        if (field === 'smb_message_echoes') {
+          const echoes = Array.isArray(value.message_echoes)
+            ? (value.message_echoes as Array<Record<string, unknown>>)
+            : [];
+          for (const echo of echoes) {
+            const toPhone = String(echo.to || '');
+            if (!toPhone) continue;
+            const waMessageId = String(echo.id || `wamid.echo.${Date.now()}`);
+            const msgType = String(echo.type || 'text');
+            const normalizedTo = toPhone.startsWith('+') ? toPhone : `+${toPhone}`;
 
-        for (const st of statuses) {
-          if (st.id && st.status) {
-            const firstErr = st.errors?.[0];
-            const errorMessage = firstErr
-              ? `#${firstErr.code || ''} ${firstErr.title || firstErr.message || 'Delivery failed'}${
-                  firstErr.error_data?.details ? ` — ${firstErr.error_data.details}` : ''
-                }`.trim()
-              : undefined;
+            let body = '';
+            let mediaUrl: string | undefined;
+            let mediaName: string | undefined;
 
-            await updateMessageStatusInWorkspace(
-              st.id,
-              st.status as Message['status'],
-              errorMessage
-            );
+            if (msgType === 'text') {
+              body = String((echo.text as { body?: string } | undefined)?.body || '');
+            } else if (msgType === 'image') {
+              const img = echo.image as { id?: string; caption?: string; link?: string; mime_type?: string } | undefined;
+              body = img?.caption || 'Image attachment';
+              const id = img?.id && isValidWhatsAppMediaId(img.id) ? img.id : '';
+              mediaUrl = img?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
+              mediaName = inferMediaFilename(img?.mime_type, 'image');
+              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
+            } else if (msgType === 'video') {
+              const vid = echo.video as { id?: string; caption?: string; link?: string; mime_type?: string } | undefined;
+              body = vid?.caption || 'Video attachment';
+              const id = vid?.id && isValidWhatsAppMediaId(vid.id) ? vid.id : '';
+              mediaUrl = vid?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
+              mediaName = inferMediaFilename(vid?.mime_type, 'video');
+              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
+            } else if (msgType === 'document') {
+              const docObj = echo.document as { id?: string; caption?: string; filename?: string; link?: string; mime_type?: string } | undefined;
+              mediaName = inferMediaFilename(docObj?.mime_type, 'document', docObj?.filename);
+              body = docObj?.caption || mediaName || 'Document attachment';
+              const id = docObj?.id && isValidWhatsAppMediaId(docObj.id) ? docObj.id : '';
+              mediaUrl = docObj?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
+              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
+            } else if (msgType === 'audio') {
+              const aud = echo.audio as { id?: string; link?: string; mime_type?: string; voice?: boolean } | undefined;
+              body = aud?.voice ? 'Voice note' : 'Audio attachment';
+              const id = aud?.id && isValidWhatsAppMediaId(aud.id) ? aud.id : '';
+              mediaUrl = aud?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
+              mediaName = inferMediaFilename(aud?.mime_type, 'audio');
+              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
+            } else if (msgType === 'sticker') {
+              const stk = echo.sticker as { id?: string; link?: string; mime_type?: string } | undefined;
+              body = 'Sticker';
+              const id = stk?.id && isValidWhatsAppMediaId(stk.id) ? stk.id : '';
+              mediaUrl = stk?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
+              mediaName = inferMediaFilename(stk?.mime_type, 'sticker');
+              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
+            } else {
+              body = `Sent WhatsApp ${msgType} from phone`;
+            }
 
-            const targetUid = st.recipient_id
-              ? await getAssignedAgentForPhone(st.recipient_id)
-              : null;
+            const mappedType = msgType === 'sticker' ? 'image' : msgType;
+            const safeMsgType = (
+              ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'].includes(
+                mappedType
+              )
+                ? mappedType
+                : 'text'
+            ) as Message['type'];
 
-            broadcastToAgents(
-              'webhook:status',
-              {
-                waMessageId: st.id,
-                status: st.status,
-                recipientId: st.recipient_id,
-                errorMessage,
-                timestamp: Date.now(),
-              },
-              { targetAgentUid: targetUid }
-            );
-            broadcastToAgents(
-              'workspace:refresh',
-              { reason: 'message_status', waMessageId: st.id },
-              { notifyAllRefresh: true }
-            );
-          }
-        }
-      }
-
-      if (field === 'smb_message_echoes') {
-        const echoes = Array.isArray(value.message_echoes)
-          ? (value.message_echoes as Array<Record<string, unknown>>)
-          : [];
-        for (const echo of echoes) {
-          const toPhone = String(echo.to || '');
-          if (!toPhone) continue;
-          const waMessageId = String(echo.id || `wamid.echo.${Date.now()}`);
-          const msgType = String(echo.type || 'text');
-          const normalizedTo = toPhone.startsWith('+') ? toPhone : `+${toPhone}`;
-
-          let body = '';
-          let mediaUrl: string | undefined;
-          let mediaName: string | undefined;
-
-          if (msgType === 'text') {
-            body = String((echo.text as { body?: string } | undefined)?.body || '');
-          } else if (msgType === 'image') {
-            const img = echo.image as { id?: string; caption?: string; link?: string; mime_type?: string } | undefined;
-            body = img?.caption || 'Image attachment';
-            const id = img?.id && isValidWhatsAppMediaId(img.id) ? img.id : '';
-            mediaUrl = img?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-            mediaName = inferMediaFilename(img?.mime_type, 'image');
-            if (id && !isSimulated) void downloadWhatsAppMedia(id).catch(() => {});
-          } else if (msgType === 'video') {
-            const vid = echo.video as { id?: string; caption?: string; link?: string; mime_type?: string } | undefined;
-            body = vid?.caption || 'Video attachment';
-            const id = vid?.id && isValidWhatsAppMediaId(vid.id) ? vid.id : '';
-            mediaUrl = vid?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-            mediaName = inferMediaFilename(vid?.mime_type, 'video');
-            if (id && !isSimulated) void downloadWhatsAppMedia(id).catch(() => {});
-          } else if (msgType === 'document') {
-            const docObj = echo.document as { id?: string; caption?: string; filename?: string; link?: string; mime_type?: string } | undefined;
-            mediaName = inferMediaFilename(docObj?.mime_type, 'document', docObj?.filename);
-            body = docObj?.caption || mediaName || 'Document attachment';
-            const id = docObj?.id && isValidWhatsAppMediaId(docObj.id) ? docObj.id : '';
-            mediaUrl = docObj?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-            if (id && !isSimulated) void downloadWhatsAppMedia(id).catch(() => {});
-          } else if (msgType === 'audio') {
-            const aud = echo.audio as { id?: string; link?: string; mime_type?: string; voice?: boolean } | undefined;
-            body = aud?.voice ? 'Voice note' : 'Audio attachment';
-            const id = aud?.id && isValidWhatsAppMediaId(aud.id) ? aud.id : '';
-            mediaUrl = aud?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-            mediaName = inferMediaFilename(aud?.mime_type, 'audio');
-            if (id && !isSimulated) void downloadWhatsAppMedia(id).catch(() => {});
-          } else if (msgType === 'sticker') {
-            const stk = echo.sticker as { id?: string; link?: string; mime_type?: string } | undefined;
-            body = 'Sticker';
-            const id = stk?.id && isValidWhatsAppMediaId(stk.id) ? stk.id : '';
-            mediaUrl = stk?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-            mediaName = inferMediaFilename(stk?.mime_type, 'sticker');
-            if (id && !isSimulated) void downloadWhatsAppMedia(id).catch(() => {});
-          } else {
-            body = `Sent WhatsApp ${msgType} from phone`;
-          }
-
-          const mappedType = msgType === 'sticker' ? 'image' : msgType;
-          const safeMsgType = (
-            ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'].includes(
-              mappedType
-            )
-              ? mappedType
-              : 'text'
-          ) as Message['type'];
-
-          const savedEcho = await recordOutboundMessageInWorkspace({
-            toPhone: normalizedTo,
-            type: safeMsgType,
-            body: body || `Sent ${safeMsgType}`,
-            mediaUrl,
-            mediaName,
-            waMessageId,
-            status: 'sent',
-            senderId: 'whatsapp_business_app',
-            senderName: 'WhatsApp Business Phone',
-          });
-
-          const assignedUid =
-            savedEcho.conversation.assignedAgentId || (await getAssignedAgentForPhone(normalizedTo));
-          broadcastToAgents(
-            'webhook:bot_reply',
-            {
-              conversationId: savedEcho.conversation.id,
-              contactId: savedEcho.conversation.contactId,
-              assignedAgentId: savedEcho.conversation.assignedAgentId,
-              assignedAgentName: savedEcho.conversation.assignedAgentName,
-              assignedTeam: savedEcho.conversation.assignedTeam,
+            const savedEcho = await recordOutboundMessageInWorkspace({
               toPhone: normalizedTo,
-              contactName: savedEcho.conversation.contactName,
-              waMessageId,
               type: safeMsgType,
               body: body || `Sent ${safeMsgType}`,
               mediaUrl,
               mediaName,
+              waMessageId,
+              status: 'sent',
+              senderId: 'whatsapp_business_app',
               senderName: 'WhatsApp Business Phone',
-              timestamp: savedEcho.message.timestamp,
-            },
-            { targetAgentUid: assignedUid }
-          );
-          broadcastToAgents(
-            'workspace:refresh',
-            { reason: 'smb_message_echo', conversationId: savedEcho.conversation.id },
-            { notifyAllRefresh: true }
-          );
-        }
-      }
+              ...scopeMeta,
+            });
 
-      if (field === 'calls') {
-        const callContacts = Array.isArray(value.contacts)
-          ? (value.contacts as Array<{ wa_id?: string; profile?: { name?: string } }>)
-          : [];
-        const callContactMap = new Map<string, string>();
-        for (const c of callContacts) {
-          if (c.wa_id) {
-            callContactMap.set(c.wa_id, c.profile?.name || c.wa_id);
+            if (isActivePhoneMatch) {
+              const assignedUid =
+                savedEcho.conversation.assignedAgentId || (await getAssignedAgentForPhone(normalizedTo, scopeMeta));
+              broadcastToAgents(
+                'webhook:bot_reply',
+                {
+                  conversationId: savedEcho.conversation.id,
+                  contactId: savedEcho.conversation.contactId,
+                  assignedAgentId: savedEcho.conversation.assignedAgentId,
+                  assignedAgentName: savedEcho.conversation.assignedAgentName,
+                  assignedTeam: savedEcho.conversation.assignedTeam,
+                  toPhone: normalizedTo,
+                  contactName: savedEcho.conversation.contactName,
+                  waMessageId,
+                  type: safeMsgType,
+                  body: body || `Sent ${safeMsgType}`,
+                  mediaUrl,
+                  mediaName,
+                  senderName: 'WhatsApp Business Phone',
+                  timestamp: savedEcho.message.timestamp,
+                  ...scopeMeta,
+                },
+                { targetAgentUid: assignedUid }
+              );
+              broadcastToAgents(
+                'workspace:refresh',
+                { reason: 'smb_message_echo', conversationId: savedEcho.conversation.id, ...scopeMeta },
+                { notifyAllRefresh: true }
+              );
+            }
           }
         }
 
-        const calls = Array.isArray(value.calls)
-          ? (value.calls as Array<{
-              id?: string;
-              event?: string;
-              direction?: string;
-              from?: string;
-              to?: string;
-              caller_name?: string;
-              session?: { sdp_type?: string; sdp?: string };
-            }>)
-          : [];
-
-        for (const call of calls) {
-          const callId = call.id || `wacid.${Date.now()}`;
-          const rawFrom = String(call.from || '');
-          const fromPhone = rawFrom
-            ? rawFrom.startsWith('+')
-              ? rawFrom
-              : `+${rawFrom}`
-            : '+919820144210';
-          const callerName =
-            callContactMap.get(rawFrom) ||
-            callContactMap.get(rawFrom.replace(/^\+/, '')) ||
-            call.caller_name ||
-            fromPhone;
-
-          const sdpType = String(call.session?.sdp_type || '').toLowerCase();
-          const hasSdp = Boolean(call.session?.sdp && String(call.session.sdp).trim().length > 0);
-          const ownerUid = activeCallAgentMap.get(callId) || null;
-
-          if (
-            sdpType === 'answer' ||
-            (call.event === 'connect' && call.direction === 'BUSINESS_INITIATED' && hasSdp)
-          ) {
-            broadcastToAgents(
-              'webhook:call_answer',
-              {
-                callId,
-                sdpAnswer: call.session?.sdp || '',
-                receivedAt: Date.now(),
-              },
-              { targetAgentUid: ownerUid, notifyAllRefresh: true }
-            );
-          } else if (call.event === 'connect' || (!call.event && hasSdp)) {
-            const assignedUid = await getAssignedAgentForPhone(fromPhone);
-            broadcastToAgents(
-              'webhook:call_offer',
-              {
-                callId,
-                fromPhone,
-                fromName: callerName,
-                direction: call.direction === 'BUSINESS_INITIATED' ? 'outbound' : 'inbound',
-                sdpOffer: call.session?.sdp || '',
-                isSimulated,
-                receivedAt: Date.now(),
-              },
-              { targetAgentUid: assignedUid, notifyAllRefresh: true }
-            );
-          } else if (call.event === 'terminate') {
-            activeCallAgentMap.delete(callId);
-            broadcastToAgents(
-              'webhook:call_terminate',
-              {
-                callId,
-                fromPhone,
-                terminatedAt: Date.now(),
-              },
-              { targetAgentUid: ownerUid, notifyAllRefresh: true }
-            );
+        if (field === 'calls') {
+          const callContacts = Array.isArray(value.contacts)
+            ? (value.contacts as Array<{ wa_id?: string; profile?: { name?: string } }>)
+            : [];
+          const callContactMap = new Map<string, string>();
+          for (const c of callContacts) {
+            if (c.wa_id) {
+              callContactMap.set(c.wa_id, c.profile?.name || c.wa_id);
+            }
           }
-        }
 
-        const callStatuses = Array.isArray(value.statuses)
-          ? (value.statuses as Array<{
-              id?: string;
-              status?: string;
-              recipient_id?: string;
-              errors?: Array<{
-                code?: number;
-                title?: string;
-                message?: string;
-                error_data?: { details?: string };
-              }>;
-            }>)
-          : [];
+          const calls = Array.isArray(value.calls)
+            ? (value.calls as Array<{
+                id?: string;
+                event?: string;
+                direction?: string;
+                from?: string;
+                to?: string;
+                caller_name?: string;
+                session?: { sdp_type?: string; sdp?: string };
+              }>)
+            : [];
 
-        for (const st of callStatuses) {
-          if (!st.id || !st.status) continue;
-          const upperStatus = String(st.status).toUpperCase();
-          const firstErr = st.errors?.[0];
-          const errorMessage = firstErr
-            ? `#${firstErr.code || ''} ${firstErr.title || firstErr.message || 'Call failed'}${
-                firstErr.error_data?.details ? ` — ${firstErr.error_data.details}` : ''
-              }`.trim()
-            : undefined;
-          const ownerUid = activeCallAgentMap.get(st.id) || null;
+          for (const call of calls) {
+            const callId = call.id || `wacid.${Date.now()}`;
+            const rawFrom = String(call.from || '');
+            const fromPhone = rawFrom
+              ? rawFrom.startsWith('+')
+                ? rawFrom
+                : `+${rawFrom}`
+              : '+919820144210';
+            const callerName =
+              callContactMap.get(rawFrom) ||
+              callContactMap.get(rawFrom.replace(/^\+/, '')) ||
+              call.caller_name ||
+              fromPhone;
 
-          broadcastToAgents(
-            'webhook:call_status',
-            {
-              callId: st.id,
-              status: upperStatus,
-              recipientId: st.recipient_id,
-              errorMessage,
-              timestamp: Date.now(),
-            },
-            { targetAgentUid: ownerUid, notifyAllRefresh: true }
-          );
+            const sdpType = String(call.session?.sdp_type || '').toLowerCase();
+            const hasSdp = Boolean(call.session?.sdp && String(call.session.sdp).trim().length > 0);
+            const ownerUid = activeCallAgentMap.get(callId) || null;
 
-          if (upperStatus === 'FAILED' || upperStatus === 'REJECTED' || upperStatus === 'TERMINATED') {
-            activeCallAgentMap.delete(st.id);
+            if (!isActivePhoneMatch) {
+              continue;
+            }
+
+            if (
+              sdpType === 'answer' ||
+              (call.event === 'connect' && call.direction === 'BUSINESS_INITIATED' && hasSdp)
+            ) {
+              broadcastToAgents(
+                'webhook:call_answer',
+                {
+                  callId,
+                  sdpAnswer: call.session?.sdp || '',
+                  receivedAt: Date.now(),
+                  ...scopeMeta,
+                },
+                { targetAgentUid: ownerUid, notifyAllRefresh: true }
+              );
+            } else if (call.event === 'connect' || (!call.event && hasSdp)) {
+              const assignedUid = await getAssignedAgentForPhone(fromPhone, scopeMeta);
+              broadcastToAgents(
+                'webhook:call_offer',
+                {
+                  callId,
+                  fromPhone,
+                  fromName: callerName,
+                  direction: call.direction === 'BUSINESS_INITIATED' ? 'outbound' : 'inbound',
+                  sdpOffer: call.session?.sdp || '',
+                  isSimulated,
+                  receivedAt: Date.now(),
+                  ...scopeMeta,
+                },
+                { targetAgentUid: assignedUid, notifyAllRefresh: true }
+              );
+            } else if (call.event === 'terminate') {
+              activeCallAgentMap.delete(callId);
+              broadcastToAgents(
+                'webhook:call_terminate',
+                {
+                  callId,
+                  fromPhone,
+                  terminatedAt: Date.now(),
+                  ...scopeMeta,
+                },
+                { targetAgentUid: ownerUid, notifyAllRefresh: true }
+              );
+            }
+          }
+
+          const callStatuses = Array.isArray(value.statuses)
+            ? (value.statuses as Array<{
+                id?: string;
+                status?: string;
+                recipient_id?: string;
+                errors?: Array<{
+                  code?: number;
+                  title?: string;
+                  message?: string;
+                  error_data?: { details?: string };
+                }>;
+              }>)
+            : [];
+
+          for (const st of callStatuses) {
+            if (!st.id || !st.status) continue;
+            const upperStatus = String(st.status).toUpperCase();
+            const firstErr = st.errors?.[0];
+            const errorMessage = firstErr
+              ? `#${firstErr.code || ''} ${firstErr.title || firstErr.message || 'Call failed'}${
+                  firstErr.error_data?.details ? ` — ${firstErr.error_data.details}` : ''
+                }`.trim()
+              : undefined;
+            const ownerUid = activeCallAgentMap.get(st.id) || null;
+
+            if (isActivePhoneMatch) {
+              broadcastToAgents(
+                'webhook:call_status',
+                {
+                  callId: st.id,
+                  status: upperStatus,
+                  recipientId: st.recipient_id,
+                  errorMessage,
+                  timestamp: Date.now(),
+                  ...scopeMeta,
+                },
+                { targetAgentUid: ownerUid, notifyAllRefresh: true }
+              );
+            }
+
+            if (upperStatus === 'FAILED' || upperStatus === 'REJECTED' || upperStatus === 'TERMINATED') {
+              activeCallAgentMap.delete(st.id);
+            }
           }
         }
       }
@@ -1776,21 +1925,40 @@ const handleWebhookReceive = async (req: RawBodyRequest, res: Response): Promise
   const bodyObj = (req.body || {}) as {
     entry?: Array<{ changes?: Array<{ field?: string; value?: Record<string, unknown> }> }>;
   };
-  const firstField = bodyObj.entry?.[0]?.changes?.[0]?.field || 'unknown';
-  const callsArr = bodyObj.entry?.[0]?.changes?.[0]?.value?.calls as Array<{ event?: string }> | undefined;
-  const msgsArr = bodyObj.entry?.[0]?.changes?.[0]?.value?.messages as Array<unknown> | undefined;
-  const statusesArr = bodyObj.entry?.[0]?.changes?.[0]?.value?.statuses as Array<unknown> | undefined;
+  const firstChange = bodyObj.entry?.[0]?.changes?.[0];
+  const firstField = firstChange?.field || 'unknown';
+  const firstValue = (firstChange?.value || {}) as {
+    metadata?: { phone_number_id?: string };
+    calls?: Array<{ event?: string }>;
+    messages?: Array<unknown>;
+    statuses?: Array<unknown>;
+  };
+  const firstPhoneNumberId = String(firstValue.metadata?.phone_number_id || '').trim();
+  const activePhoneNumberId = getActivePhoneNumberId();
+  const callsArr = firstValue.calls;
+  const msgsArr = firstValue.messages;
+  const statusesArr = firstValue.statuses;
+
+  const phoneTag = firstPhoneNumberId
+    ? activePhoneNumberId
+      ? firstPhoneNumberId === activePhoneNumberId
+        ? ` · Phone ID: ${firstPhoneNumberId} (Active Match)`
+        : ` · Phone ID: ${firstPhoneNumberId} (Active: ${activePhoneNumberId})`
+      : ` · Phone ID: ${firstPhoneNumberId}`
+    : '';
+
   const summary =
     firstField === 'calls'
-      ? `Received Meta call event (${callsArr?.[0]?.event || 'signal'}) · Connected agents: ${wss.clients.size}`
+      ? `Received Meta call event (${callsArr?.[0]?.event || 'signal'})${phoneTag} · Connected agents: ${wss.clients.size}`
       : firstField === 'messages'
-      ? `Received Meta messages webhook (${msgsArr?.length || 0} msg, ${statusesArr?.length || 0} status) · Connected agents: ${wss.clients.size}`
-      : `Received Meta webhook (${firstField})`;
+      ? `Received Meta messages webhook (${msgsArr?.length || 0} msg, ${statusesArr?.length || 0} status)${phoneTag} · Connected agents: ${wss.clients.size}`
+      : `Received Meta webhook (${firstField})${phoneTag}`;
 
   recordWebhookDiagnostic({
     method: 'POST',
     statusCode: 200,
     field: firstField,
+    phoneNumberId: firstPhoneNumberId || undefined,
     signatureStatus: cfg.appSecret ? 'VALID' : 'NOT_CONFIGURED',
     summary,
   });
@@ -1800,7 +1968,7 @@ const handleWebhookReceive = async (req: RawBodyRequest, res: Response): Promise
 
   try {
     await processMetaWebhookPayload(req.body as Record<string, unknown>, false);
-    void dispatchWebhookToConnectedApps(firstField, req.body);
+    void dispatchWebhookToConnectedApps(firstField, req.body, firstPhoneNumberId || undefined);
   } catch (err) {
     console.error('Webhook processing failure:', err);
   }
@@ -1812,31 +1980,59 @@ app.post(['/webhook', '/api/webhook', '/api/webhooks/whatsapp'], (req, res) => {
   void handleWebhookReceive(req as RawBodyRequest, res);
 });
 
-// Webhook Hub Multi-App Dispatcher APIs
+// Webhook Hub Multi-App Dispatcher APIs (Admin Only)
 app.get('/api/hub/apps', requireFirebaseAuth, (req: Request, res: Response) => {
+  if (!isWorkspaceAdmin(req)) {
+    res.status(403).json({ error: 'Only workspace admins can access Webhook Hub endpoints.' });
+    return;
+  }
   res.json({ ok: true, apps: listConnectedApps() });
 });
 
 app.post('/api/hub/apps', requireFirebaseAuth, (req: Request, res: Response) => {
+  if (!isWorkspaceAdmin(req)) {
+    res.status(403).json({ error: 'Only workspace admins can add Webhook Hub endpoints.' });
+    return;
+  }
   const { name, webhookUrl, secretToken, eventFilter, active } = req.body || {};
   if (!name || !webhookUrl) {
     res.status(400).json({ error: 'Name and webhookUrl are required' });
     return;
   }
-  const appItem = addConnectedApp({ name, webhookUrl, secretToken, eventFilter, active });
-  res.json({ ok: true, app: appItem });
+  try {
+    const appItem = addConnectedApp({ name, webhookUrl, secretToken, eventFilter, active });
+    res.json({ ok: true, app: appItem });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Invalid webhook endpoint configuration',
+    });
+  }
 });
 
 app.put('/api/hub/apps/:id', requireFirebaseAuth, (req: Request, res: Response) => {
-  const updated = updateConnectedApp(req.params.id, req.body || {});
-  if (!updated) {
-    res.status(404).json({ error: 'Connected app not found' });
+  if (!isWorkspaceAdmin(req)) {
+    res.status(403).json({ error: 'Only workspace admins can update Webhook Hub endpoints.' });
     return;
   }
-  res.json({ ok: true, app: updated });
+  try {
+    const updated = updateConnectedApp(req.params.id, req.body || {});
+    if (!updated) {
+      res.status(404).json({ error: 'Connected app not found' });
+      return;
+    }
+    res.json({ ok: true, app: updated });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Invalid webhook endpoint update',
+    });
+  }
 });
 
 app.delete('/api/hub/apps/:id', requireFirebaseAuth, (req: Request, res: Response) => {
+  if (!isWorkspaceAdmin(req)) {
+    res.status(403).json({ error: 'Only workspace admins can delete Webhook Hub endpoints.' });
+    return;
+  }
   const deleted = deleteConnectedApp(req.params.id);
   if (!deleted) {
     res.status(404).json({ error: 'Connected app not found' });
@@ -1846,6 +2042,10 @@ app.delete('/api/hub/apps/:id', requireFirebaseAuth, (req: Request, res: Respons
 });
 
 app.post('/api/hub/apps/:id/test', requireFirebaseAuth, async (req: Request, res: Response) => {
+  if (!isWorkspaceAdmin(req)) {
+    res.status(403).json({ error: 'Only workspace admins can test Webhook Hub endpoints.' });
+    return;
+  }
   const log = await testConnectedAppWebhook(req.params.id);
   if (!log) {
     res.status(404).json({ error: 'Connected app not found' });
@@ -1855,6 +2055,10 @@ app.post('/api/hub/apps/:id/test', requireFirebaseAuth, async (req: Request, res
 });
 
 app.get('/api/hub/logs', requireFirebaseAuth, (req: Request, res: Response) => {
+  if (!isWorkspaceAdmin(req)) {
+    res.status(403).json({ error: 'Only workspace admins can view Webhook Hub logs.' });
+    return;
+  }
   res.json({ ok: true, logs: listWebhookDispatchLogs() });
 });
 
@@ -2215,7 +2419,7 @@ app.delete('/api/meta/accounts/:id', requireFirebaseAuth, async (req: Request, r
 
 app.post('/api/meta/config', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!isWorkspaceAdmin(req)) {
-    res.status(401).json({ error: 'Only workspace admins can update Meta API credentials.' });
+    res.status(403).json({ error: 'Only workspace admins can update Meta API credentials.' });
     return;
   }
   const body = req.body as {
@@ -2240,7 +2444,7 @@ app.post('/api/meta/config', requireFirebaseAuth, async (req: Request, res: Resp
 
 app.post('/api/meta/config/reveal', requireFirebaseAuth, (req: Request, res: Response) => {
   if (!isWorkspaceAdmin(req)) {
-    res.status(401).json({ error: 'Only workspace admins can view saved Meta API credentials.' });
+    res.status(403).json({ error: 'Only workspace admins can view saved Meta API credentials.' });
     return;
   }
   res.setHeader('Cache-Control', 'no-store');
@@ -3064,16 +3268,23 @@ app.post('/api/simulator/trigger', requireFirebaseAuth, async (req: Request, res
       'a=sendrecv',
     ].join('\r\n');
 
+    const activeSimCfg = getMetaConfig();
+    const simMeta = {
+      phone_number_id: activeSimCfg.phoneNumberId || 'SIM_PHONE_ID',
+      display_phone_number: activeSimCfg.displayPhoneNumber || '+91 98200 00100',
+    };
+
     simulatedPayload = {
       object: 'whatsapp_business_account',
       entry: [
         {
-          id: 'SIM_WABA',
+          id: activeSimCfg.wabaId || 'SIM_WABA',
           changes: [
             {
               field: 'calls',
               value: {
                 messaging_product: 'whatsapp',
+                metadata: simMeta,
                 calls: [
                   {
                     id: callId,
@@ -3091,16 +3302,22 @@ app.post('/api/simulator/trigger', requireFirebaseAuth, async (req: Request, res
       ],
     };
   } else if (kind === 'grant_call_permission') {
+    const activeSimCfg = getMetaConfig();
+    const simMeta = {
+      phone_number_id: activeSimCfg.phoneNumberId || 'SIM_PHONE_ID',
+      display_phone_number: activeSimCfg.displayPhoneNumber || '+91 98200 00100',
+    };
     simulatedPayload = {
       object: 'whatsapp_business_account',
       entry: [
         {
-          id: 'SIM_WABA',
+          id: activeSimCfg.wabaId || 'SIM_WABA',
           changes: [
             {
               field: 'messages',
               value: {
                 messaging_product: 'whatsapp',
+                metadata: simMeta,
                 contacts: [{ wa_id: digits, profile: { name: displayName } }],
                 messages: [
                   {
@@ -3120,16 +3337,22 @@ app.post('/api/simulator/trigger', requireFirebaseAuth, async (req: Request, res
       ],
     };
   } else if (kind === 'interactive_click') {
+    const activeSimCfg = getMetaConfig();
+    const simMeta = {
+      phone_number_id: activeSimCfg.phoneNumberId || 'SIM_PHONE_ID',
+      display_phone_number: activeSimCfg.displayPhoneNumber || '+91 98200 00100',
+    };
     simulatedPayload = {
       object: 'whatsapp_business_account',
       entry: [
         {
-          id: 'SIM_WABA',
+          id: activeSimCfg.wabaId || 'SIM_WABA',
           changes: [
             {
               field: 'messages',
               value: {
                 messaging_product: 'whatsapp',
+                metadata: simMeta,
                 contacts: [{ wa_id: digits, profile: { name: displayName } }],
                 messages: [
                   {
@@ -3152,16 +3375,22 @@ app.post('/api/simulator/trigger', requireFirebaseAuth, async (req: Request, res
       ],
     };
   } else {
+    const activeSimCfg = getMetaConfig();
+    const simMeta = {
+      phone_number_id: activeSimCfg.phoneNumberId || 'SIM_PHONE_ID',
+      display_phone_number: activeSimCfg.displayPhoneNumber || '+91 98200 00100',
+    };
     simulatedPayload = {
       object: 'whatsapp_business_account',
       entry: [
         {
-          id: 'SIM_WABA',
+          id: activeSimCfg.wabaId || 'SIM_WABA',
           changes: [
             {
               field: 'messages',
               value: {
                 messaging_product: 'whatsapp',
+                metadata: simMeta,
                 contacts: [{ wa_id: digits, profile: { name: displayName } }],
                 messages: [
                   {
@@ -3839,8 +4068,20 @@ app.delete('/api/meetings/:id', requireFirebaseAuth, async (req: Request, res: R
   }
 });
 
+const buildHealthPayload = () => ({
+  status: 'ok',
+  service: 'voxcloud-whatsapp-crm',
+  platform: process.env.SPACE_ID ? 'huggingface-space' : 'node',
+  uptimeSec: Math.floor(process.uptime()),
+  timestamp: Date.now(),
+});
+
 app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ status: 'ok', service: 'voxcloud-whatsapp-crm' });
+  res.json(buildHealthPayload());
+});
+
+app.get('/health', (_req: Request, res: Response) => {
+  res.json(buildHealthPayload());
 });
 
 // Always return JSON for /api/* errors (including malformed JSON bodies or unmatched API routes)
@@ -3902,7 +4143,7 @@ function startServer(): void {
 
   let fallbackAttempted = false;
   server.on('error', (err: NodeJS.ErrnoException) => {
-    if (err.code === 'EADDRINUSE' && PORT !== 3000 && !fallbackAttempted) {
+    if (err.code === 'EADDRINUSE' && PORT !== 3000 && !process.env.SPACE_ID && !fallbackAttempted) {
       fallbackAttempted = true;
       console.warn(`Port ${PORT} is in use; falling back to port 3000.`);
       server.listen(3000, '0.0.0.0', () => {
@@ -3919,6 +4160,24 @@ function startServer(): void {
     void ensureEmployeesHydrated();
     void ensureWorkspaceHydrated();
   });
+
+  const gracefulShutdown = (signal: string) => {
+    console.log(`Received ${signal}; shutting down VoxCloud server cleanly...`);
+    wss.clients.forEach((client) => {
+      try {
+        client.close(1001, 'Server restarting');
+      } catch {
+        // Ignore close errors
+      }
+    });
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 startServer();

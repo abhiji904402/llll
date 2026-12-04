@@ -10,8 +10,9 @@ import type {
   WhatsAppBusinessProfile,
   WhatsAppAccountSummary,
 } from '../src/types.ts';
+import { getVoxCloudDataPath } from './storagePaths.ts';
 
-const ACTIVE_FLOW_FILE = path.join(os.tmpdir(), 'voxcloud_active_ivr_flow.json');
+const ACTIVE_FLOW_FILE = getVoxCloudDataPath('voxcloud_active_ivr_flow.json');
 
 interface RawMetaTemplateComponent {
   type: string;
@@ -192,7 +193,7 @@ interface StoredWhatsAppAccount {
   nameStatus?: string;
 }
 
-const ACCOUNTS_STORE_FILE = path.join(os.tmpdir(), 'voxcloud_whatsapp_accounts_store.json');
+const ACCOUNTS_STORE_FILE = getVoxCloudDataPath('voxcloud_whatsapp_accounts_store.json');
 
 let storedAccounts: StoredWhatsAppAccount[] = [];
 let activeAccountId: string | null = null;
@@ -268,6 +269,8 @@ function applyActiveAccountToConfig(): void {
   } else {
     syncConfigFromEnv();
   }
+  rawTemplateCache = [];
+  rawTemplateCacheFetchedAt = 0;
 }
 
 export function listWhatsAppAccounts(): WhatsAppAccountSummary[] {
@@ -312,6 +315,76 @@ export function getActiveWhatsAppAccountId(): string | null {
     activeAccountId = storedAccounts[0].id;
   }
   return activeAccountId;
+}
+
+export function getActivePhoneNumberId(): string {
+  syncConfigFromEnv();
+  loadAccountsStore();
+  if (config.phoneNumberId) {
+    return config.phoneNumberId.trim();
+  }
+  const active = storedAccounts.find((a) => a.id === activeAccountId) || storedAccounts[0];
+  return (active?.phoneNumberId || '').trim();
+}
+
+export function hasAnyConfiguredWhatsAppAccount(): boolean {
+  syncConfigFromEnv();
+  loadAccountsStore();
+  return Boolean(
+    config.phoneNumberId.trim() ||
+      storedAccounts.some((a) => String(a.phoneNumberId || '').trim().length > 0)
+  );
+}
+
+export function findWhatsAppAccountByPhoneNumberId(phoneNumberId: string): {
+  id: string;
+  label: string;
+  phoneNumberId: string;
+  wabaId: string;
+  accessToken: string;
+  webhookVerifyToken: string;
+  appSecret: string;
+  graphApiVersion: string;
+  isActive: boolean;
+} | null {
+  const cleanId = String(phoneNumberId || '').trim();
+  if (!cleanId) return null;
+  syncConfigFromEnv();
+  loadAccountsStore();
+
+  const activePnId = getActivePhoneNumberId();
+  const matched = storedAccounts.find(
+    (a) => String(a.phoneNumberId || '').trim() === cleanId
+  );
+  if (matched) {
+    return {
+      id: matched.id,
+      label: matched.label,
+      phoneNumberId: matched.phoneNumberId.trim(),
+      wabaId: matched.wabaId || '',
+      accessToken: matched.accessToken || '',
+      webhookVerifyToken: matched.webhookVerifyToken || 'voxcloud_verify_token',
+      appSecret: matched.appSecret || '',
+      graphApiVersion: matched.graphApiVersion || 'v21.0',
+      isActive: matched.id === activeAccountId || cleanId === activePnId,
+    };
+  }
+
+  if (config.phoneNumberId && config.phoneNumberId.trim() === cleanId) {
+    return {
+      id: activeAccountId || 'acct_env_default',
+      label: 'Primary WhatsApp',
+      phoneNumberId: config.phoneNumberId.trim(),
+      wabaId: config.wabaId || '',
+      accessToken: config.accessToken || '',
+      webhookVerifyToken: config.webhookVerifyToken || 'voxcloud_verify_token',
+      appSecret: config.appSecret || '',
+      graphApiVersion: config.graphApiVersion || 'v21.0',
+      isActive: true,
+    };
+  }
+
+  return null;
 }
 
 export function switchActiveWhatsAppAccount(id: string): WhatsAppAccountSummary {
@@ -648,6 +721,7 @@ export function getPublicMetaStatus(baseUrl: string): MetaServerStatus {
     qualityRating: config.qualityRating,
     nameStatus: config.nameStatus,
     source: config.source,
+    activeAccountId: activeAcct?.id || activeAccountId || undefined,
     activeAccountLabel: activeAcct?.label,
   };
 }
@@ -671,6 +745,7 @@ export function getRevealableMetaCredentials(): {
 
 export function updateMetaConfig(input: Partial<MetaRuntimeConfig>): void {
   syncConfigFromEnv();
+  loadAccountsStore();
   hasRuntimeOverride = true;
   if (typeof input.phoneNumberId === 'string') {
     config.phoneNumberId = input.phoneNumberId.trim();
@@ -700,29 +775,79 @@ export function updateMetaConfig(input: Partial<MetaRuntimeConfig>): void {
     config.appSecret = input.appSecret.trim();
   }
   lastMetadataFetchAt = 0;
+  rawTemplateCache = [];
+  rawTemplateCacheFetchedAt = 0;
   config.source = config.phoneNumberId && config.accessToken ? 'runtime' : 'unconfigured';
+
+  // Keep storedAccounts store synchronized with Meta Settings edits so account switching
+  // and strict phoneNumberId webhook routing always share one source of truth.
+  if (config.phoneNumberId || config.accessToken) {
+    let target =
+      storedAccounts.find((a) => a.id === activeAccountId) ||
+      (config.phoneNumberId
+        ? storedAccounts.find((a) => a.phoneNumberId === config.phoneNumberId)
+        : undefined);
+    if (!target) {
+      target = {
+        id: activeAccountId || `wa_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+        label: 'Primary WhatsApp',
+        phoneNumberId: config.phoneNumberId,
+        wabaId: config.wabaId,
+        accessToken: config.accessToken,
+        webhookVerifyToken: config.webhookVerifyToken || 'voxcloud_verify_token',
+        appSecret: config.appSecret,
+        graphApiVersion: config.graphApiVersion || 'v21.0',
+        qualityRating: 'UNKNOWN',
+      };
+      storedAccounts.push(target);
+      activeAccountId = target.id;
+    } else {
+      target.phoneNumberId = config.phoneNumberId;
+      target.wabaId = config.wabaId;
+      if (config.accessToken) target.accessToken = config.accessToken;
+      if (config.webhookVerifyToken) target.webhookVerifyToken = config.webhookVerifyToken;
+      if (typeof input.appSecret === 'string' && !input.appSecret.includes('••')) {
+        target.appSecret = config.appSecret;
+      }
+      target.graphApiVersion = config.graphApiVersion || 'v21.0';
+      activeAccountId = target.id;
+    }
+    saveAccountsStore();
+  }
 }
 
 export function verifyMetaSignature(rawBody: Buffer, signatureHeader: string | undefined): boolean {
   syncConfigFromEnv();
-  if (!config.appSecret) {
+  loadAccountsStore();
+
+  const candidateSecrets = Array.from(
+    new Set(
+      [config.appSecret, ...storedAccounts.map((a) => a.appSecret)]
+        .map((s) => String(s || '').trim())
+        .filter((s) => s.length > 0)
+    )
+  );
+
+  if (candidateSecrets.length === 0) {
     return true;
   }
   if (!signatureHeader || !signatureHeader.startsWith('sha256=')) {
     return false;
   }
-  const providedHex = signatureHeader.slice(7);
-  const expectedHex = crypto
-    .createHmac('sha256', config.appSecret)
-    .update(rawBody)
-    .digest('hex');
-
-  const providedBuf = Buffer.from(providedHex, 'hex');
-  const expectedBuf = Buffer.from(expectedHex, 'hex');
-  if (providedBuf.length !== expectedBuf.length) {
+  const providedHex = signatureHeader.slice(7).trim();
+  if (!/^[a-fA-F0-9]{64}$/.test(providedHex)) {
     return false;
   }
-  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+  const providedBuf = Buffer.from(providedHex, 'hex');
+
+  for (const secret of candidateSecrets) {
+    const expectedHex = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    if (providedBuf.length === expectedBuf.length && crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function setActiveIvrFlow(flow: IvrFlow | null): void {
@@ -853,6 +978,7 @@ export async function testMetaConnection(): Promise<{
 
 export interface SendMessageParams {
   to: string;
+  phoneNumberId?: string;
   type: 'text' | 'image' | 'video' | 'document' | 'audio' | 'interactive' | 'template' | 'call_permission';
   body?: string;
   mediaUrl?: string;
@@ -875,7 +1001,7 @@ export interface SendMessageParams {
   };
 }
 
-const MEDIA_CACHE_DIR = path.resolve(os.tmpdir(), 'voxcloud_media_cache');
+const MEDIA_CACHE_DIR = getVoxCloudDataPath('voxcloud_media_cache');
 const VALID_MEDIA_ID_RE = /^[a-zA-Z0-9_-]{3,128}$/;
 const MAX_CACHED_MEDIA_FILES = 120;
 
@@ -1074,7 +1200,10 @@ export function readMediaFromCache(
   }
 }
 
-export async function downloadWhatsAppMedia(mediaId: string): Promise<{
+export async function downloadWhatsAppMedia(
+  mediaId: string,
+  targetPhoneNumberId?: string
+): Promise<{
   buffer: Buffer;
   mimeType: string;
   fileName: string;
@@ -1090,18 +1219,23 @@ export async function downloadWhatsAppMedia(mediaId: string): Promise<{
   }
 
   syncConfigFromEnv();
-  if (!isLiveMetaConfigured()) {
+  const targetAcct = targetPhoneNumberId
+    ? findWhatsAppAccountByPhoneNumberId(targetPhoneNumberId)
+    : null;
+  const effectiveToken = targetAcct?.accessToken || config.accessToken;
+  const effectiveVersion = targetAcct?.graphApiVersion || config.graphApiVersion;
+  if (!effectiveToken) {
     throw new Error('Meta Cloud API credentials are not configured on the server.');
   }
 
   // Step 1: Retrieve short-lived signed download URL from Meta Graph API
-  const metaEndpoint = `https://graph.facebook.com/${config.graphApiVersion}/${encodeURIComponent(
+  const metaEndpoint = `https://graph.facebook.com/${effectiveVersion}/${encodeURIComponent(
     cleanId
   )}`;
   const metaResp = await fetch(metaEndpoint, {
     method: 'GET',
     headers: {
-      Authorization: `Bearer ${config.accessToken}`,
+      Authorization: `Bearer ${effectiveToken}`,
       Accept: 'application/json',
     },
   });
@@ -1127,7 +1261,7 @@ export async function downloadWhatsAppMedia(mediaId: string): Promise<{
   const binResp = await fetch(metaData.url, {
     method: 'GET',
     headers: {
-      Authorization: `Bearer ${config.accessToken}`,
+      Authorization: `Bearer ${effectiveToken}`,
       'User-Agent': 'VoxCloud-WhatsApp-MediaProxy/1.0',
     },
   });
@@ -1286,13 +1420,20 @@ export async function sendWhatsAppGraphMessage(
     );
   }
 
-  if (!isLiveMetaConfigured()) {
+  const targetAcct = params.phoneNumberId
+    ? findWhatsAppAccountByPhoneNumberId(params.phoneNumberId)
+    : null;
+  const effectivePhoneNumberId = targetAcct?.phoneNumberId || config.phoneNumberId;
+  const effectiveAccessToken = targetAcct?.accessToken || config.accessToken;
+  const effectiveGraphVersion = targetAcct?.graphApiVersion || config.graphApiVersion;
+
+  if (!effectivePhoneNumberId || !effectiveAccessToken) {
     const simId = `wamid.SIM_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     return { waMessageId: simId, mode: 'simulator' };
   }
 
-  const endpoint = `https://graph.facebook.com/${config.graphApiVersion}/${encodeURIComponent(
-    config.phoneNumberId
+  const endpoint = `https://graph.facebook.com/${effectiveGraphVersion}/${encodeURIComponent(
+    effectivePhoneNumberId
   )}/messages`;
 
   let payload: Record<string, unknown> = {
@@ -1598,7 +1739,7 @@ export async function sendWhatsAppGraphMessage(
     const resp = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${config.accessToken}`,
+        Authorization: `Bearer ${effectiveAccessToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),

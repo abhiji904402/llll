@@ -1,279 +1,452 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import { getVoxCloudDataPath } from './storagePaths.ts';
 
-export interface ConnectedApp {
+export type WebhookEventFilter = 'all' | 'messages' | 'statuses' | 'media' | 'calls';
+
+export interface ConnectedAppEndpoint {
   id: string;
   name: string;
   webhookUrl: string;
-  secretToken: string;
+  secretToken?: string;
+  eventFilter: WebhookEventFilter;
   active: boolean;
-  eventFilter: 'all' | 'messages' | 'statuses' | 'media';
   createdAt: number;
   lastDispatchedAt?: number;
-  lastStatus?: number;
+  lastStatus?: 'success' | 'failed';
+  lastStatusCode?: number;
+  lastError?: string;
+  totalDispatched: number;
+  totalFailed: number;
 }
 
 export interface WebhookDispatchLog {
   id: string;
   appId: string;
   appName: string;
-  targetUrl: string;
+  webhookUrl: string;
   eventType: string;
+  phoneNumberId?: string;
   statusCode: number;
-  success: boolean;
+  ok: boolean;
   durationMs: number;
-  requestPayload: unknown;
-  responseBody?: string;
   error?: string;
   timestamp: number;
 }
 
-const APPS_FILE = path.join(os.tmpdir(), 'voxcloud_connected_apps.json');
-const LOGS_FILE = path.join(os.tmpdir(), 'voxcloud_webhook_dispatch_logs.json');
+const HUB_STORE_FILE = getVoxCloudDataPath('voxcloud_webhook_hub_apps.json');
+const HUB_LOGS_FILE = getVoxCloudDataPath('voxcloud_webhook_hub_logs.json');
 
-function loadApps(): ConnectedApp[] {
+let connectedApps: ConnectedAppEndpoint[] = [];
+let dispatchLogs: WebhookDispatchLog[] = [];
+
+function isPrivateOrBlockedHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::1' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.localhost')
+  ) {
+    return true;
+  }
+
+  // Block IPv4 loopback, private RFC1918, link-local/metadata (169.254.x.x), CGNAT (100.64.0.0/10)
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+
+  // Block IPv6 private / link-local / mapped addresses
+  if (host.includes(':')) {
+    if (
+      host.startsWith('fc') ||
+      host.startsWith('fd') ||
+      host.startsWith('fe80') ||
+      host.startsWith('::ffff:')
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function validateConnectedAppWebhookUrl(rawUrl: string): string {
+  const cleaned = String(rawUrl || '').trim();
+  if (!cleaned) {
+    throw new Error('Webhook URL is required.');
+  }
+  let parsed: URL;
   try {
-    if (fs.existsSync(APPS_FILE)) {
-      const data = fs.readFileSync(APPS_FILE, 'utf-8');
-      const parsed = JSON.parse(data);
-      if (Array.isArray(parsed)) return parsed;
+    parsed = new URL(cleaned);
+  } catch {
+    throw new Error('Invalid Webhook URL. Enter a full https:// endpoint URL.');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Webhook URL must start with https:// or http://.');
+  }
+  if (isPrivateOrBlockedHost(parsed.hostname)) {
+    throw new Error(
+      'Private, localhost, and internal network URLs are blocked for security. Use a public https:// webhook URL.'
+    );
+  }
+  return parsed.toString();
+}
+
+function loadApps(): void {
+  try {
+    if (fs.existsSync(HUB_STORE_FILE)) {
+      const raw = fs.readFileSync(HUB_STORE_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        // Filter out the legacy placeholder webhook.site hash-fragment URL if previously seeded
+        connectedApps = parsed.filter(
+          (a) =>
+            a &&
+            typeof a.webhookUrl === 'string' &&
+            !a.webhookUrl.includes('webhook.site/#!/view/sample-crm-endpoint')
+        );
+      }
     }
   } catch {
-    // Ignore read errors
+    connectedApps = [];
   }
-  // Default sample connected app if empty
-  return [
-    {
-      id: 'app_crm_default',
-      name: 'Primary Enterprise CRM',
-      webhookUrl: 'https://webhook.site/#!/view/sample-crm-endpoint',
-      secretToken: 'whsec_' + crypto.randomBytes(8).toString('hex'),
-      active: true,
-      eventFilter: 'all',
-      createdAt: Date.now(),
-    },
-  ];
 }
 
-function saveApps(apps: ConnectedApp[]): void {
+function saveApps(): void {
   try {
-    fs.writeFileSync(APPS_FILE, JSON.stringify(apps, null, 2), 'utf-8');
+    fs.writeFileSync(HUB_STORE_FILE, JSON.stringify(connectedApps, null, 2), 'utf8');
   } catch {
-    // Ignore write errors
+    // Best-effort persistence
   }
 }
 
-function loadLogs(): WebhookDispatchLog[] {
+function loadLogs(): void {
   try {
-    if (fs.existsSync(LOGS_FILE)) {
-      const data = fs.readFileSync(LOGS_FILE, 'utf-8');
-      const parsed = JSON.parse(data);
-      if (Array.isArray(parsed)) return parsed;
+    if (fs.existsSync(HUB_LOGS_FILE)) {
+      const raw = fs.readFileSync(HUB_LOGS_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        dispatchLogs = parsed;
+      }
     }
   } catch {
-    // Ignore read errors
+    dispatchLogs = [];
   }
-  return [];
 }
 
-function saveLogs(logs: WebhookDispatchLog[]): void {
+function saveLogs(): void {
   try {
-    fs.writeFileSync(LOGS_FILE, JSON.stringify(logs.slice(0, 100), null, 2), 'utf-8');
+    fs.writeFileSync(HUB_LOGS_FILE, JSON.stringify(dispatchLogs.slice(0, 100), null, 2), 'utf8');
   } catch {
-    // Ignore write errors
+    // Best-effort persistence
   }
 }
 
-let connectedAppsCache: ConnectedApp[] = loadApps();
-let dispatchLogsCache: WebhookDispatchLog[] = loadLogs();
+loadApps();
+loadLogs();
 
-export function listConnectedApps(): ConnectedApp[] {
-  return connectedAppsCache;
+export function listConnectedApps(): ConnectedAppEndpoint[] {
+  loadApps();
+  return [...connectedApps].sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export function addConnectedApp(params: {
+export function addConnectedApp(input: {
   name: string;
   webhookUrl: string;
   secretToken?: string;
-  eventFilter?: 'all' | 'messages' | 'statuses' | 'media';
+  eventFilter?: WebhookEventFilter;
   active?: boolean;
-}): ConnectedApp {
-  const newApp: ConnectedApp = {
+}): ConnectedAppEndpoint {
+  loadApps();
+  const validUrl = validateConnectedAppWebhookUrl(input.webhookUrl);
+  const validFilter: WebhookEventFilter =
+    input.eventFilter === 'messages' ||
+    input.eventFilter === 'statuses' ||
+    input.eventFilter === 'media' ||
+    input.eventFilter === 'calls'
+      ? input.eventFilter
+      : 'all';
+
+  const newApp: ConnectedAppEndpoint = {
     id: `app_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-    name: params.name.trim().slice(0, 80) || 'Unnamed App',
-    webhookUrl: params.webhookUrl.trim(),
-    secretToken: params.secretToken?.trim() || 'whsec_' + crypto.randomBytes(8).toString('hex'),
-    active: params.active !== false,
-    eventFilter: params.eventFilter || 'all',
+    name: input.name.trim().slice(0, 120),
+    webhookUrl: validUrl,
+    secretToken: input.secretToken?.trim().slice(0, 200) || undefined,
+    eventFilter: validFilter,
+    active: input.active ?? true,
     createdAt: Date.now(),
+    totalDispatched: 0,
+    totalFailed: 0,
   };
-  connectedAppsCache.unshift(newApp);
-  saveApps(connectedAppsCache);
+  connectedApps.push(newApp);
+  saveApps();
   return newApp;
 }
 
 export function updateConnectedApp(
   id: string,
-  patch: Partial<ConnectedApp>
-): ConnectedApp | null {
-  const idx = connectedAppsCache.findIndex((a) => a.id === id);
-  if (idx < 0) return null;
-  const current = connectedAppsCache[idx];
-  const updated: ConnectedApp = {
-    ...current,
-    ...(patch.name !== undefined ? { name: String(patch.name).trim().slice(0, 80) } : {}),
-    ...(patch.webhookUrl !== undefined ? { webhookUrl: String(patch.webhookUrl).trim() } : {}),
-    ...(patch.secretToken !== undefined ? { secretToken: String(patch.secretToken).trim() } : {}),
-    ...(patch.active !== undefined ? { active: Boolean(patch.active) } : {}),
-    ...(patch.eventFilter !== undefined ? { eventFilter: patch.eventFilter } : {}),
+  updates: Partial<{
+    name: string;
+    webhookUrl: string;
+    secretToken: string;
+    eventFilter: WebhookEventFilter;
+    active: boolean;
+  }>
+): ConnectedAppEndpoint | null {
+  loadApps();
+  const idx = connectedApps.findIndex((a) => a.id === id);
+  if (idx === -1) return null;
+
+  const existing = connectedApps[idx];
+  const nextUrl =
+    updates.webhookUrl !== undefined
+      ? validateConnectedAppWebhookUrl(updates.webhookUrl)
+      : existing.webhookUrl;
+
+  connectedApps[idx] = {
+    ...existing,
+    name: updates.name !== undefined ? updates.name.trim().slice(0, 120) : existing.name,
+    webhookUrl: nextUrl,
+    secretToken:
+      updates.secretToken !== undefined
+        ? updates.secretToken.trim().slice(0, 200) || undefined
+        : existing.secretToken,
+    eventFilter:
+      updates.eventFilter !== undefined &&
+      ['all', 'messages', 'statuses', 'media', 'calls'].includes(updates.eventFilter)
+        ? updates.eventFilter
+        : existing.eventFilter,
+    active: updates.active !== undefined ? Boolean(updates.active) : existing.active,
   };
-  connectedAppsCache[idx] = updated;
-  saveApps(connectedAppsCache);
-  return updated;
+  saveApps();
+  return connectedApps[idx];
 }
 
 export function deleteConnectedApp(id: string): boolean {
-  const len = connectedAppsCache.length;
-  connectedAppsCache = connectedAppsCache.filter((a) => a.id !== id);
-  if (connectedAppsCache.length !== len) {
-    saveApps(connectedAppsCache);
+  loadApps();
+  const initialLen = connectedApps.length;
+  connectedApps = connectedApps.filter((a) => a.id !== id);
+  if (connectedApps.length !== initialLen) {
+    saveApps();
     return true;
   }
   return false;
 }
 
 export function listWebhookDispatchLogs(): WebhookDispatchLog[] {
-  return dispatchLogsCache;
+  loadLogs();
+  return dispatchLogs.slice(0, 60);
+}
+
+function recordDispatchLog(log: WebhookDispatchLog): void {
+  dispatchLogs.unshift(log);
+  if (dispatchLogs.length > 100) {
+    dispatchLogs = dispatchLogs.slice(0, 100);
+  }
+  saveLogs();
+}
+
+function analyzePayloadCategories(
+  eventType: string,
+  payload: unknown
+): {
+  hasMessages: boolean;
+  hasStatuses: boolean;
+  hasMedia: boolean;
+  hasCalls: boolean;
+  phoneNumberId?: string;
+} {
+  let hasMessages = eventType === 'smb_message_echoes';
+  let hasStatuses = false;
+  let hasMedia = false;
+  let hasCalls = eventType === 'calls';
+  let phoneNumberId: string | undefined;
+
+  const body = payload as {
+    entry?: Array<{
+      changes?: Array<{
+        field?: string;
+        value?: {
+          metadata?: { phone_number_id?: string };
+          messages?: Array<{ type?: string }>;
+          statuses?: unknown[];
+          calls?: unknown[];
+        };
+      }>;
+    }>;
+  };
+
+  if (Array.isArray(body?.entry)) {
+    for (const entry of body.entry) {
+      for (const ch of entry?.changes || []) {
+        const val = ch?.value;
+        if (!phoneNumberId && val?.metadata?.phone_number_id) {
+          phoneNumberId = String(val.metadata.phone_number_id).trim();
+        }
+        if (ch?.field === 'calls' || (Array.isArray(val?.calls) && val.calls.length > 0)) {
+          hasCalls = true;
+        }
+        if (Array.isArray(val?.statuses) && val.statuses.length > 0) {
+          hasStatuses = true;
+        }
+        if (Array.isArray(val?.messages) && val.messages.length > 0) {
+          hasMessages = true;
+          if (
+            val.messages.some((m) =>
+              ['image', 'video', 'document', 'audio', 'sticker'].includes(String(m?.type || ''))
+            )
+          ) {
+            hasMedia = true;
+          }
+        }
+      }
+    }
+  }
+
+  return { hasMessages, hasStatuses, hasMedia, hasCalls, phoneNumberId };
+}
+
+function doesFilterMatch(
+  filter: WebhookEventFilter,
+  categories: ReturnType<typeof analyzePayloadCategories>
+): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'messages') return categories.hasMessages;
+  if (filter === 'statuses') return categories.hasStatuses;
+  if (filter === 'media') return categories.hasMedia;
+  if (filter === 'calls') return categories.hasCalls;
+  return true;
 }
 
 export async function dispatchWebhookToConnectedApps(
   eventType: string,
-  payload: unknown
-): Promise<WebhookDispatchLog[]> {
-  const activeApps = connectedAppsCache.filter((a) => a.active && a.webhookUrl.startsWith('http'));
-  if (activeApps.length === 0) return [];
+  payload: unknown,
+  explicitPhoneNumberId?: string
+): Promise<void> {
+  loadApps();
+  const categories = analyzePayloadCategories(eventType, payload);
+  const phoneNumberId = explicitPhoneNumberId || categories.phoneNumberId;
 
-  const results: WebhookDispatchLog[] = [];
-  const now = Date.now();
+  const activeApps = connectedApps.filter(
+    (app) => app.active && doesFilterMatch(app.eventFilter, categories)
+  );
+  if (activeApps.length === 0) return;
 
-  const promises = activeApps.map(async (app) => {
-    // Check event filter
-    if (app.eventFilter === 'messages' && !eventType.includes('message')) return;
-    if (app.eventFilter === 'statuses' && !eventType.includes('status')) return;
-    if (app.eventFilter === 'media' && !eventType.includes('media')) return;
+  const rawBody = JSON.stringify(payload);
+  const timestamp = Date.now();
 
-    const start = Date.now();
-    let statusCode = 0;
-    let success = false;
-    let responseBody = '';
-    let errorMessage: string | undefined;
+  await Promise.allSettled(
+    activeApps.map(async (app) => {
+      const start = Date.now();
+      let statusCode = 0;
+      let ok = false;
+      let errorMsg: string | undefined;
 
-    try {
-      const bodyString = JSON.stringify({
-        event: eventType,
-        timestamp: now,
-        payload,
-      });
+      try {
+        const safeUrl = validateConnectedAppWebhookUrl(app.webhookUrl);
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'User-Agent': 'VoxCloud-WebhookHub/1.0',
+          'X-VoxCloud-Event': eventType,
+          'X-VoxCloud-Timestamp': String(timestamp),
+          ...(phoneNumberId ? { 'X-VoxCloud-Phone-Number-Id': phoneNumberId } : {}),
+        };
 
-      // Compute HMAC signature if secretToken is provided
-      const signature = app.secretToken
-        ? 'sha256=' + crypto.createHmac('sha256', app.secretToken).update(bodyString).digest('hex')
-        : undefined;
+        if (app.secretToken) {
+          const sig = crypto
+            .createHmac('sha256', app.secretToken)
+            .update(rawBody)
+            .digest('hex');
+          headers['X-Hub-Signature-256'] = `sha256=${sig}`;
+          headers['X-VoxCloud-Signature'] = sig;
+        }
 
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'User-Agent': 'VoxCloud-WhatsApp-Hub/1.0',
-        'X-VoxCloud-Event': eventType,
-        'X-VoxCloud-Timestamp': String(now),
-      };
-      if (signature) {
-        headers['X-VoxCloud-Signature'] = signature;
+        const resp = await fetch(safeUrl, {
+          method: 'POST',
+          headers,
+          body: rawBody,
+          signal: AbortSignal.timeout(8000),
+        });
+        statusCode = resp.status;
+        ok = resp.ok;
+        if (!ok) {
+          const text = await resp.text().catch(() => '');
+          errorMsg = `HTTP ${resp.status}: ${text.slice(0, 120)}`;
+        }
+      } catch (err) {
+        errorMsg = err instanceof Error ? err.message : 'Network error';
       }
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const durationMs = Date.now() - start;
 
-      const res = await fetch(app.webhookUrl, {
-        method: 'POST',
-        headers,
-        body: bodyString,
-        signal: controller.signal,
+      // Update app telemetry
+      const idx = connectedApps.findIndex((a) => a.id === app.id);
+      if (idx !== -1) {
+        connectedApps[idx].lastDispatchedAt = timestamp;
+        connectedApps[idx].lastStatus = ok ? 'success' : 'failed';
+        connectedApps[idx].lastStatusCode = statusCode;
+        connectedApps[idx].lastError = errorMsg;
+        connectedApps[idx].totalDispatched += 1;
+        if (!ok) connectedApps[idx].totalFailed += 1;
+        saveApps();
+      }
+
+      recordDispatchLog({
+        id: `log_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        appId: app.id,
+        appName: app.name,
+        webhookUrl: app.webhookUrl,
+        eventType,
+        phoneNumberId,
+        statusCode,
+        ok,
+        durationMs,
+        error: errorMsg,
+        timestamp,
       });
-
-      clearTimeout(timeoutId);
-      statusCode = res.status;
-      success = res.ok;
-      responseBody = (await res.text()).slice(0, 1000);
-    } catch (err) {
-      errorMessage = err instanceof Error ? err.message : 'Network dispatch error';
-      statusCode = 0;
-      success = false;
-    }
-
-    const durationMs = Date.now() - start;
-
-    // Update app last status
-    app.lastDispatchedAt = now;
-    app.lastStatus = statusCode;
-
-    const logEntry: WebhookDispatchLog = {
-      id: `log_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-      appId: app.id,
-      appName: app.name,
-      targetUrl: app.webhookUrl,
-      eventType,
-      statusCode,
-      success,
-      durationMs,
-      requestPayload: payload,
-      ...(responseBody ? { responseBody } : {}),
-      ...(errorMessage ? { error: errorMessage } : {}),
-      timestamp: now,
-    };
-
-    dispatchLogsCache.unshift(logEntry);
-    results.push(logEntry);
-  });
-
-  await Promise.allSettled(promises);
-  saveApps(connectedAppsCache);
-  saveLogs(dispatchLogsCache);
-
-  return results;
+    })
+  );
 }
 
-export async function testConnectedAppWebhook(appId: string): Promise<WebhookDispatchLog | null> {
-  const app = connectedAppsCache.find((a) => a.id === appId);
+export async function testConnectedAppWebhook(id: string): Promise<WebhookDispatchLog | null> {
+  loadApps();
+  const app = connectedApps.find((a) => a.id === id);
   if (!app) return null;
 
-  const samplePayload = {
+  const testPayload = {
     object: 'whatsapp_business_account',
+    voxcloud_test: true,
+    timestamp: Date.now(),
     entry: [
       {
-        id: 'WHATSAPP_TEST_ACCOUNT_ID',
+        id: 'TEST_WABA_ID',
         changes: [
           {
             field: 'messages',
             value: {
               messaging_product: 'whatsapp',
               metadata: {
-                display_phone_number: '919820000100',
-                phone_number_id: '100000000000000',
+                display_phone_number: '+15550001234',
+                phone_number_id: 'TEST_PHONE_ID',
               },
-              contacts: [
-                {
-                  profile: { name: 'Test User' },
-                  wa_id: '919876543210',
-                },
-              ],
+              contacts: [{ profile: { name: 'VoxCloud Test Ping' }, wa_id: '15550009999' }],
               messages: [
                 {
-                  from: '919876543210',
-                  id: `wamid.test.${Date.now()}`,
+                  from: '15550009999',
+                  id: `wamid.test_${Date.now()}`,
                   timestamp: String(Math.floor(Date.now() / 1000)),
-                  text: { body: 'Hello from VoxCloud Webhook Hub test ping!' },
+                  text: { body: 'Webhook Hub connectivity test ping from VoxCloud!' },
                   type: 'text',
                 },
               ],
@@ -284,75 +457,71 @@ export async function testConnectedAppWebhook(appId: string): Promise<WebhookDis
     ],
   };
 
+  const rawBody = JSON.stringify(testPayload);
   const start = Date.now();
   let statusCode = 0;
-  let success = false;
-  let responseBody = '';
-  let errorMessage: string | undefined;
+  let ok = false;
+  let errorMsg: string | undefined;
 
   try {
-    const bodyString = JSON.stringify({
-      event: 'whatsapp:test_ping',
-      timestamp: start,
-      payload: samplePayload,
-    });
-
-    const signature = app.secretToken
-      ? 'sha256=' + crypto.createHmac('sha256', app.secretToken).update(bodyString).digest('hex')
-      : undefined;
-
+    const safeUrl = validateConnectedAppWebhookUrl(app.webhookUrl);
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'User-Agent': 'VoxCloud-WhatsApp-Hub/1.0',
-      'X-VoxCloud-Event': 'whatsapp:test_ping',
-      'X-VoxCloud-Timestamp': String(start),
+      'User-Agent': 'VoxCloud-WebhookHub/1.0',
+      'X-VoxCloud-Event': 'test_ping',
+      'X-VoxCloud-Timestamp': String(Date.now()),
     };
-    if (signature) {
-      headers['X-VoxCloud-Signature'] = signature;
+
+    if (app.secretToken) {
+      const sig = crypto
+        .createHmac('sha256', app.secretToken)
+        .update(rawBody)
+        .digest('hex');
+      headers['X-Hub-Signature-256'] = `sha256=${sig}`;
+      headers['X-VoxCloud-Signature'] = sig;
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    const res = await fetch(app.webhookUrl, {
+    const resp = await fetch(safeUrl, {
       method: 'POST',
       headers,
-      body: bodyString,
-      signal: controller.signal,
+      body: rawBody,
+      signal: AbortSignal.timeout(8000),
     });
-
-    clearTimeout(timeoutId);
-    statusCode = res.status;
-    success = res.ok;
-    responseBody = (await res.text()).slice(0, 1000);
+    statusCode = resp.status;
+    ok = resp.ok;
+    if (!ok) {
+      const text = await resp.text().catch(() => '');
+      errorMsg = `HTTP ${resp.status}: ${text.slice(0, 120)}`;
+    }
   } catch (err) {
-    errorMessage = err instanceof Error ? err.message : 'Network dispatch error';
-    statusCode = 0;
-    success = false;
+    errorMsg = err instanceof Error ? err.message : 'Network error';
   }
 
   const durationMs = Date.now() - start;
-  app.lastDispatchedAt = start;
-  app.lastStatus = statusCode;
-  saveApps(connectedAppsCache);
-
-  const logEntry: WebhookDispatchLog = {
-    id: `log_test_${Date.now()}`,
+  const log: WebhookDispatchLog = {
+    id: `log_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
     appId: app.id,
     appName: app.name,
-    targetUrl: app.webhookUrl,
-    eventType: 'whatsapp:test_ping',
+    webhookUrl: app.webhookUrl,
+    eventType: 'test_ping',
     statusCode,
-    success,
+    ok,
     durationMs,
-    requestPayload: samplePayload,
-    ...(responseBody ? { responseBody } : {}),
-    ...(errorMessage ? { error: errorMessage } : {}),
-    timestamp: start,
+    error: errorMsg,
+    timestamp: Date.now(),
   };
 
-  dispatchLogsCache.unshift(logEntry);
-  saveLogs(dispatchLogsCache);
+  const idx = connectedApps.findIndex((a) => a.id === app.id);
+  if (idx !== -1) {
+    connectedApps[idx].lastDispatchedAt = log.timestamp;
+    connectedApps[idx].lastStatus = ok ? 'success' : 'failed';
+    connectedApps[idx].lastStatusCode = statusCode;
+    connectedApps[idx].lastError = errorMsg;
+    connectedApps[idx].totalDispatched += 1;
+    if (!ok) connectedApps[idx].totalFailed += 1;
+    saveApps();
+  }
 
-  return logEntry;
+  recordDispatchLog(log);
+  return log;
 }

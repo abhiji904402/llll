@@ -404,6 +404,43 @@ export default function App() {
   const [metaServerStatus, setMetaServerStatus] = useState<MetaServerStatus | null>(null);
   const [whatsappAccounts, setWhatsappAccounts] = useState<WhatsAppAccountSummary[]>([]);
   const [activeWhatsAppAccountId, setActiveWhatsAppAccountId] = useState<string | null>(null);
+  const activePhoneNumberIdRef = useRef<string>('');
+  const activeWhatsAppAccountIdRef = useRef<string>('');
+
+  useEffect(() => {
+    activePhoneNumberIdRef.current = (metaServerStatus?.phoneNumberId || '').trim();
+  }, [metaServerStatus?.phoneNumberId]);
+
+  useEffect(() => {
+    activeWhatsAppAccountIdRef.current = (activeWhatsAppAccountId || '').trim();
+  }, [activeWhatsAppAccountId]);
+
+  const doesEventMatchActivePhone = useCallback((payload: Record<string, unknown>): boolean => {
+    const incomingPhoneId =
+      typeof payload.phoneNumberId === 'string' ? payload.phoneNumberId.trim() : '';
+    const activePhoneId = activePhoneNumberIdRef.current.trim();
+    if (
+      incomingPhoneId &&
+      activePhoneId &&
+      incomingPhoneId !== 'SIM_PHONE_ID' &&
+      incomingPhoneId !== activePhoneId
+    ) {
+      return false;
+    }
+    const incomingAccountId =
+      typeof payload.whatsappAccountId === 'string' ? payload.whatsappAccountId.trim() : '';
+    const activeAccountId = activeWhatsAppAccountIdRef.current.trim();
+    if (
+      !incomingPhoneId &&
+      incomingAccountId &&
+      incomingAccountId !== 'default' &&
+      activeAccountId &&
+      incomingAccountId !== activeAccountId
+    ) {
+      return false;
+    }
+    return true;
+  }, []);
 
   const refreshMetaAccounts = useCallback(async () => {
     try {
@@ -415,9 +452,12 @@ export default function App() {
       }>('/api/meta/accounts');
       if (res.ok) {
         setWhatsappAccounts(res.accounts || []);
-        setActiveWhatsAppAccountId(res.activeAccountId || null);
+        const nextAccId = res.activeAccountId || null;
+        setActiveWhatsAppAccountId(nextAccId);
+        activeWhatsAppAccountIdRef.current = nextAccId || '';
         if (res.status) {
           setMetaServerStatus(res.status);
+          activePhoneNumberIdRef.current = (res.status.phoneNumberId || '').trim();
         }
       }
     } catch {
@@ -752,6 +792,29 @@ export default function App() {
     return Array.from(map.values());
   }, [user, employeeUser, serverAgents, agentsWithLivePresence, employees]);
 
+  const activePhoneNumberId = (metaServerStatus?.phoneNumberId || '').trim();
+  const isPrimaryWhatsAppAccount = useMemo(() => {
+    if (!activeWhatsAppAccountId || whatsappAccounts.length <= 1) return true;
+    return whatsappAccounts[0]?.id === activeWhatsAppAccountId;
+  }, [activeWhatsAppAccountId, whatsappAccounts]);
+
+  const doesRecordMatchActiveAccount = useCallback(
+    (rec: { phoneNumberId?: string; whatsappAccountId?: string }): boolean => {
+      const recPhoneId = (rec.phoneNumberId || '').trim();
+      const recWaId = (rec.whatsappAccountId || '').trim();
+      if (recPhoneId) {
+        if (!activePhoneNumberId) return recPhoneId === 'SIM_PHONE_ID';
+        return recPhoneId === activePhoneNumberId;
+      }
+      if (recWaId && recWaId !== 'default') {
+        if (!activeWhatsAppAccountId) return false;
+        return recWaId === activeWhatsAppAccountId;
+      }
+      return isPrimaryWhatsAppAccount;
+    },
+    [activePhoneNumberId, activeWhatsAppAccountId, isPrimaryWhatsAppAccount]
+  );
+
   const mergedContacts = useMemo(() => {
     const map = new Map<string, Contact>();
     const phoneToId = new Map<string, string>();
@@ -781,11 +844,14 @@ export default function App() {
     };
 
     if (user) {
-      for (const c of contacts) upsertContact(c);
+      for (const c of contacts) {
+        if (!doesRecordMatchActiveAccount(c)) continue;
+        upsertContact(c);
+      }
     }
     for (const sc of serverContacts) upsertContact(sc);
     return Array.from(map.values());
-  }, [user, contacts, serverContacts, effectiveTombstones]);
+  }, [user, contacts, serverContacts, effectiveTombstones, doesRecordMatchActiveAccount]);
 
   const mergedConversationBundle = useMemo(() => {
     const aliasMap = new Map<string, string>();
@@ -834,17 +900,21 @@ export default function App() {
     };
 
     if (user) {
-      for (const c of conversations) upsertConv(c);
+      for (const c of conversations) {
+        if (!doesRecordMatchActiveAccount(c)) continue;
+        upsertConv(c);
+      }
     }
     for (const sc of serverConversations) upsertConv(sc);
 
-    return { conversations: Array.from(map.values()), aliasMap };
-  }, [user, conversations, serverConversations, effectiveTombstones]);
+    return { conversations: Array.from(map.values()), aliasMap, validIds: new Set(map.keys()) };
+  }, [user, conversations, serverConversations, effectiveTombstones, doesRecordMatchActiveAccount]);
 
   const mergedConversations = mergedConversationBundle.conversations;
 
   const mergedMessages = useMemo(() => {
     const aliasMap = mergedConversationBundle.aliasMap;
+    const validConvIds = mergedConversationBundle.validIds;
 
     const map = new Map<string, Message>();
     const waIdToKey = new Map<string, string>();
@@ -860,6 +930,11 @@ export default function App() {
     if (user) {
       for (const m of messages) {
         const canonicalConvId = aliasMap.get(m.conversationId) || m.conversationId;
+        if (m.phoneNumberId || m.whatsappAccountId) {
+          if (!doesRecordMatchActiveAccount(m)) continue;
+        } else if (!isPrimaryWhatsAppAccount && !validConvIds.has(canonicalConvId)) {
+          continue;
+        }
         if (isMessageTombstoned(m, canonicalConvId, effectiveTombstones)) continue;
         const normalized = canonicalConvId !== m.conversationId ? { ...m, conversationId: canonicalConvId } : m;
         map.set(normalized.id, normalized);
@@ -894,19 +969,31 @@ export default function App() {
     }
 
     return Array.from(map.values());
-  }, [user, messages, serverMessages, mergedConversationBundle.aliasMap, effectiveTombstones]);
+  }, [
+    user,
+    messages,
+    serverMessages,
+    mergedConversationBundle.aliasMap,
+    mergedConversationBundle.validIds,
+    effectiveTombstones,
+    doesRecordMatchActiveAccount,
+    isPrimaryWhatsAppAccount,
+  ]);
 
   const mergedCallLogs = useMemo(() => {
     if (!user && employeeUser) return serverCallLogs;
     const map = new Map<string, CallLog>();
-    for (const cl of callLogs) map.set(cl.id, cl);
+    for (const cl of callLogs) {
+      if (!doesRecordMatchActiveAccount(cl)) continue;
+      map.set(cl.id, cl);
+    }
     for (const scl of serverCallLogs) {
       if (!map.has(scl.id)) {
         map.set(scl.id, scl);
       }
     }
     return Array.from(map.values());
-  }, [user, employeeUser, callLogs, serverCallLogs]);
+  }, [user, employeeUser, callLogs, serverCallLogs, doesRecordMatchActiveAccount]);
 
   const mergedTemplates = useMemo(() => {
     if (!user && employeeUser) return serverTemplates;
@@ -1493,11 +1580,24 @@ export default function App() {
       const now = Date.now();
       const safeRouteTeam = normalizeTeam(routeToTeam);
 
-      const existingContact =
-        rawContactsRef.current.find((c) => normalizePhoneDigitsClient(c.phone) === normalized) ||
-        contactsRef.current.find((c) => normalizePhoneDigitsClient(c.phone) === normalized);
+      const scopedPhoneNumberId = activePhoneNumberIdRef.current || undefined;
+      const scopedWhatsAppAccountId = activeWhatsAppAccountIdRef.current || undefined;
+      const scopeSuffix = scopedPhoneNumberId
+        ? scopedPhoneNumberId.replace(/[^a-zA-Z0-9]/g, '').slice(-8)
+        : '';
 
-      let contactId = existingContact?.id || preferredContactId || safeId('ct', normalized);
+      const existingContact =
+        contactsRef.current.find((c) => normalizePhoneDigitsClient(c.phone) === normalized) ||
+        rawContactsRef.current.find(
+          (c) =>
+            normalizePhoneDigitsClient(c.phone) === normalized &&
+            (!scopedPhoneNumberId || !c.phoneNumberId || c.phoneNumberId === scopedPhoneNumberId)
+        );
+
+      let contactId =
+        existingContact?.id ||
+        preferredContactId ||
+        safeId('ct', scopeSuffix ? `${normalized}_${scopeSuffix}` : normalized);
       const contactRef = doc(db, 'contacts', contactId);
       const existingContactSnap = await safeGetExistingDoc(contactRef);
       if (!existingContactSnap) {
@@ -1508,6 +1608,8 @@ export default function App() {
               id: contactId,
               ownerId: user.uid,
               memberIds: [user.uid],
+              ...(scopedPhoneNumberId ? { phoneNumberId: scopedPhoneNumberId } : {}),
+              ...(scopedWhatsAppAccountId ? { whatsappAccountId: scopedWhatsAppAccountId } : {}),
               phone: formattedPhone,
               name: safeName,
               tags: ['Inbound WhatsApp'],
@@ -1530,6 +1632,8 @@ export default function App() {
                 id: fallbackContactId,
                 ownerId: user.uid,
                 memberIds: [user.uid],
+                ...(scopedPhoneNumberId ? { phoneNumberId: scopedPhoneNumberId } : {}),
+                ...(scopedWhatsAppAccountId ? { whatsappAccountId: scopedWhatsAppAccountId } : {}),
                 phone: formattedPhone,
                 name: safeName,
                 tags: ['Inbound WhatsApp'],
@@ -1544,20 +1648,24 @@ export default function App() {
       }
 
       const existingConv =
-        rawConversationsRef.current.find(
-          (c) =>
-            (preferredConvId && c.id === preferredConvId) ||
-            c.contactId === contactId ||
-            normalizePhoneDigitsClient(c.contactPhone) === normalized
-        ) ||
         conversationsRef.current.find(
           (c) =>
             (preferredConvId && c.id === preferredConvId) ||
             c.contactId === contactId ||
             normalizePhoneDigitsClient(c.contactPhone) === normalized
+        ) ||
+        rawConversationsRef.current.find(
+          (c) =>
+            ((preferredConvId && c.id === preferredConvId) ||
+              c.contactId === contactId ||
+              normalizePhoneDigitsClient(c.contactPhone) === normalized) &&
+            (!scopedPhoneNumberId || !c.phoneNumberId || c.phoneNumberId === scopedPhoneNumberId)
         );
 
-      let targetConvId = existingConv?.id || preferredConvId || safeId('conv', normalized);
+      let targetConvId =
+        existingConv?.id ||
+        preferredConvId ||
+        safeId('conv', scopeSuffix ? `${normalized}_${scopeSuffix}` : normalized);
       let targetConvRef = doc(db, 'conversations', targetConvId);
       const existingConvSnap = await safeGetExistingDoc(targetConvRef);
 
@@ -1598,6 +1706,8 @@ export default function App() {
         id: convIdVal,
         ownerId: user.uid,
         memberIds: [user.uid],
+        ...(scopedPhoneNumberId ? { phoneNumberId: scopedPhoneNumberId } : {}),
+        ...(scopedWhatsAppAccountId ? { whatsappAccountId: scopedWhatsAppAccountId } : {}),
         contactId,
         contactPhone: formattedPhone,
         contactName: safeName,
@@ -1644,6 +1754,17 @@ export default function App() {
   const processInboundWebhookEvent = useCallback(
     async (eventName: string, payload: Record<string, unknown>): Promise<void> => {
       if (!user) return;
+      if (eventName !== 'webhook:template_status' && !doesEventMatchActivePhone(payload)) {
+        return;
+      }
+      const eventPhoneNumberId =
+        (typeof payload.phoneNumberId === 'string' && payload.phoneNumberId.trim()) ||
+        activePhoneNumberIdRef.current ||
+        undefined;
+      const eventWhatsAppAccountId =
+        (typeof payload.whatsappAccountId === 'string' && payload.whatsappAccountId.trim()) ||
+        activeWhatsAppAccountIdRef.current ||
+        undefined;
 
       if (eventName === 'webhook:message') {
         const fromPhone = String(payload.fromPhone || '').trim();
@@ -1713,6 +1834,8 @@ export default function App() {
           id: immediateContactId,
           ownerId: user.uid,
           memberIds: [user.uid],
+          ...(eventPhoneNumberId ? { phoneNumberId: eventPhoneNumberId } : {}),
+          ...(eventWhatsAppAccountId ? { whatsappAccountId: eventWhatsAppAccountId } : {}),
           phone: formattedPhone,
           name: contactName,
           tags: ['Inbound WhatsApp'],
@@ -1723,6 +1846,8 @@ export default function App() {
         const optimisticConv: Conversation = matchedExistingConv
           ? {
               ...matchedExistingConv,
+              ...(eventPhoneNumberId ? { phoneNumberId: eventPhoneNumberId } : {}),
+              ...(eventWhatsAppAccountId ? { whatsappAccountId: eventWhatsAppAccountId } : {}),
               contactName: matchedExistingConv.contactName || contactName,
               assignedAgentId:
                 (typeof payload.assignedAgentId === 'string' && payload.assignedAgentId) ||
@@ -1742,6 +1867,8 @@ export default function App() {
               id: immediateConvId,
               ownerId: user.uid,
               memberIds: [user.uid],
+              ...(eventPhoneNumberId ? { phoneNumberId: eventPhoneNumberId } : {}),
+              ...(eventWhatsAppAccountId ? { whatsappAccountId: eventWhatsAppAccountId } : {}),
               contactId: immediateContactId,
               contactPhone: formattedPhone,
               contactName,
@@ -1759,6 +1886,8 @@ export default function App() {
           id: msgId,
           ownerId: user.uid,
           memberIds: [user.uid],
+          ...(eventPhoneNumberId ? { phoneNumberId: eventPhoneNumberId } : {}),
+          ...(eventWhatsAppAccountId ? { whatsappAccountId: eventWhatsAppAccountId } : {}),
           conversationId: immediateConvId,
           direction: 'inbound',
           type: normalizedType,
@@ -1827,6 +1956,8 @@ export default function App() {
                   id: msgId,
                   ownerId: user.uid,
                   memberIds: [user.uid],
+                  ...(eventPhoneNumberId ? { phoneNumberId: eventPhoneNumberId } : {}),
+                  ...(eventWhatsAppAccountId ? { whatsappAccountId: eventWhatsAppAccountId } : {}),
                   conversationId: conv.id,
                   direction: 'inbound',
                   type: normalizedType,
@@ -1951,6 +2082,8 @@ export default function App() {
           id: msgId,
           ownerId: user.uid,
           memberIds: [user.uid],
+          ...(eventPhoneNumberId ? { phoneNumberId: eventPhoneNumberId } : {}),
+          ...(eventWhatsAppAccountId ? { whatsappAccountId: eventWhatsAppAccountId } : {}),
           conversationId: immediateConvId,
           direction: 'outbound',
           type: normalizedType,
@@ -2010,6 +2143,8 @@ export default function App() {
                   id: msgId,
                   ownerId: user.uid,
                   memberIds: [user.uid],
+                  ...(eventPhoneNumberId ? { phoneNumberId: eventPhoneNumberId } : {}),
+                  ...(eventWhatsAppAccountId ? { whatsappAccountId: eventWhatsAppAccountId } : {}),
                   conversationId: conv.id,
                   direction: 'outbound',
                   type: normalizedType,
@@ -2274,6 +2409,25 @@ export default function App() {
               });
               return;
             }
+            if (packet.event === 'meta:accounts_updated') {
+              const p = packet.payload || {};
+              if (Array.isArray(p.accounts)) {
+                setWhatsappAccounts(p.accounts as WhatsAppAccountSummary[]);
+              }
+              if (typeof p.activeAccountId === 'string' || p.activeAccountId === null) {
+                const nextAccId = (p.activeAccountId as string | null) || null;
+                setActiveWhatsAppAccountId(nextAccId);
+                activeWhatsAppAccountIdRef.current = nextAccId || '';
+              }
+              if (p.status && typeof p.status === 'object') {
+                const nextStatus = p.status as MetaServerStatus;
+                setMetaServerStatus(nextStatus);
+                activePhoneNumberIdRef.current = (nextStatus.phoneNumberId || '').trim();
+              }
+              setSelectedConversationId(null);
+              void refreshTeamData(true);
+              return;
+            }
             if (packet.event === 'workspace:refresh') {
               void refreshTeamData(true);
               return;
@@ -2282,6 +2436,13 @@ export default function App() {
               await handleInboundWebhookEvent(packet.event, packet.payload || {});
             } else if (employeeUser) {
               const payload = packet.payload || {};
+              if (
+                packet.event.startsWith('webhook:') &&
+                packet.event !== 'webhook:template_status' &&
+                !doesEventMatchActivePhone(payload)
+              ) {
+                return;
+              }
               if (packet.event === 'webhook:call_offer') {
                 const callId = String(payload.callId || `wacid_${Date.now()}`);
                 const dedupKey = `offer:${callId}`;
@@ -2554,6 +2715,9 @@ export default function App() {
         }
 
         const payload = item.payload || {};
+        if (!doesEventMatchActivePhone(payload)) {
+          continue;
+        }
         if (item.event === 'webhook:call_offer') {
           const callId = String(payload.callId || '');
           const dedupKey = `offer:${callId}`;
@@ -3029,20 +3193,25 @@ export default function App() {
         );
         if (user) {
           const noteId = safeId('note', String(Date.now()));
-          await setDoc(doc(db, 'messages', noteId), {
-            id: noteId,
-            ownerId: user.uid,
-            memberIds: [user.uid],
-            conversationId: params.conversation.id,
-            direction: 'internal_note',
-            type: 'text',
-            body: params.body.slice(0, 4000),
-            status: 'note',
-            senderId: user.uid,
-            senderName: senderName.slice(0, 120),
-            timestamp: Date.now(),
-            createdAt: serverTimestamp(),
-          });
+          await setDoc(
+            doc(db, 'messages', noteId),
+            stripUndefined({
+              id: noteId,
+              ownerId: user.uid,
+              memberIds: [user.uid],
+              ...(activePhoneNumberIdRef.current ? { phoneNumberId: activePhoneNumberIdRef.current } : {}),
+              ...(activeWhatsAppAccountIdRef.current ? { whatsappAccountId: activeWhatsAppAccountIdRef.current } : {}),
+              conversationId: params.conversation.id,
+              direction: 'internal_note',
+              type: 'text',
+              body: params.body.slice(0, 4000),
+              status: 'note',
+              senderId: user.uid,
+              senderName: senderName.slice(0, 120),
+              timestamp: Date.now(),
+              createdAt: serverTimestamp(),
+            })
+          );
         }
         await refreshTeamData();
       } catch (err) {
@@ -3096,6 +3265,8 @@ export default function App() {
         id: msgId,
         ownerId: user?.uid || employeeUser?.uid || 'agent',
         memberIds: [user?.uid || employeeUser?.uid || 'agent'],
+        ...(activePhoneNumberIdRef.current ? { phoneNumberId: activePhoneNumberIdRef.current } : {}),
+        ...(activeWhatsAppAccountIdRef.current ? { whatsappAccountId: activeWhatsAppAccountIdRef.current } : {}),
         conversationId: params.conversation.id,
         direction: 'outbound',
         type: params.type,
@@ -3169,6 +3340,8 @@ export default function App() {
                 id: msgId,
                 ownerId: user.uid,
                 memberIds: [user.uid],
+                ...(activePhoneNumberIdRef.current ? { phoneNumberId: activePhoneNumberIdRef.current } : {}),
+                ...(activeWhatsAppAccountIdRef.current ? { whatsappAccountId: activeWhatsAppAccountIdRef.current } : {}),
                 conversationId: params.conversation.id,
                 direction: 'outbound',
                 type: params.type,
@@ -3765,6 +3938,8 @@ export default function App() {
             id: callDocId,
             ownerId: user.uid,
             memberIds: [user.uid],
+            ...(activePhoneNumberIdRef.current ? { phoneNumberId: activePhoneNumberIdRef.current } : {}),
+            ...(activeWhatsAppAccountIdRef.current ? { whatsappAccountId: activeWhatsAppAccountIdRef.current } : {}),
             callId: summary.callId,
             ...(summary.contactId ? { contactId: summary.contactId } : {}),
             contactPhone: summary.contactPhone,
@@ -5032,14 +5207,18 @@ export default function App() {
               isAdmin={isAdmin}
               onAccountsSynced={(payload) => {
                 setWhatsappAccounts(payload.accounts || []);
-                setActiveWhatsAppAccountId(payload.activeAccountId || null);
+                const nextAccId = payload.activeAccountId || null;
+                setActiveWhatsAppAccountId(nextAccId);
+                activeWhatsAppAccountIdRef.current = nextAccId || '';
                 if (payload.status) {
                   setMetaServerStatus(payload.status);
+                  activePhoneNumberIdRef.current = (payload.status.phoneNumberId || '').trim();
                 }
                 void refreshTeamData(true);
                 void refreshMetaAccounts();
               }}
               onSwitchCompleted={(acct) => {
+                setSelectedConversationId(null);
                 showToast(`Switched dashboard to WhatsApp account "${acct.label}" (${acct.displayPhoneNumber || acct.phoneNumberId})`, 'success');
                 void refreshTeamData(true);
                 void refreshMetaAccounts();

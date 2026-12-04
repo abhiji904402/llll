@@ -104,6 +104,7 @@ export interface Contact {
   callPermissionStatus: CallPermissionStatus;
   callPermissionExpiresAt?: number;
   whatsappAccountId?: string;
+  phoneNumberId?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -125,6 +126,7 @@ export interface Conversation {
   lastInboundAt: number;
   firstResponseSec?: number;
   whatsappAccountId?: string;
+  phoneNumberId?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -159,6 +161,7 @@ export interface Message {
   senderName: string;
   timestamp: number;
   whatsappAccountId?: string;
+  phoneNumberId?: string;
   createdAt?: unknown;
 }
 
@@ -180,6 +183,7 @@ export interface CallLog {
   recordingUrl?: string;
   notes?: string;
   whatsappAccountId?: string;
+  phoneNumberId?: string;
   createdAt?: unknown;
 }
 
@@ -465,6 +469,7 @@ export interface MetaServerStatus {
   qualityRating?: string;
   nameStatus?: string;
   source: 'env' | 'runtime' | 'unconfigured';
+  activeAccountId?: string;
   activeAccountLabel?: string;
 }
 

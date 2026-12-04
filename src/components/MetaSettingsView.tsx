@@ -91,6 +91,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
       method: string;
       statusCode: number;
       field: string;
+      phoneNumberId?: string;
       signatureStatus: string;
       summary: string;
       timestamp: number;
@@ -1358,18 +1359,27 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
             <div className="divide-y divide-[#E2EBF5] max-h-40 overflow-y-auto">
               {webhookLog.logs.slice(0, 8).map((entry) => (
                 <div key={entry.id} className="py-1.5 text-[11px]">
-                  <div className="flex items-center justify-between font-mono">
+                  <div className="flex items-center justify-between gap-2 font-mono">
                     <span
                       className={
-                        entry.statusCode >= 400 ? 'text-red-600 font-semibold' : 'text-emerald-700 font-semibold'
+                        entry.statusCode >= 400
+                          ? 'text-red-600 font-semibold'
+                          : entry.signatureStatus === 'FILTERED'
+                          ? 'text-amber-700 font-semibold'
+                          : 'text-emerald-700 font-semibold'
                       }
                     >
                       {entry.method} {entry.statusCode} · {entry.field} ({entry.signatureStatus})
                     </span>
-                    <span className="text-slate-400">
+                    <span className="text-slate-400 shrink-0">
                       {new Date(entry.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
+                  {entry.phoneNumberId && (
+                    <p className="text-[10px] font-mono text-sky-700 mt-0.5">
+                      Phone Number ID: {entry.phoneNumberId}
+                    </p>
+                  )}
                   <p className="text-slate-600 mt-0.5">{entry.summary}</p>
                 </div>
               ))}

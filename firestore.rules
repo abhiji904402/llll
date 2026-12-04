@@ -100,11 +100,13 @@ service cloud.firestore {
 
     function isValidContact(data, contactId) {
       return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'phone', 'name', 'tags', 'leadStage', 'callPermissionStatus', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'phone', 'name', 'company', 'avatarUrl', 'tags', 'leadStage', 'customFields', 'orderHistory', 'callPermissionStatus', 'callPermissionExpiresAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'phoneNumberId', 'whatsappAccountId', 'phone', 'name', 'company', 'avatarUrl', 'tags', 'leadStage', 'customFields', 'orderHistory', 'callPermissionStatus', 'callPermissionExpiresAt', 'createdAt', 'updatedAt']) &&
         data.id == contactId &&
         isValidId(data.id) &&
         isValidId(data.ownerId) &&
         isValidMemberList(data.memberIds) &&
+        (!('phoneNumberId' in data) || (data.phoneNumberId is string && data.phoneNumberId.size() <= 128)) &&
+        (!('whatsappAccountId' in data) || (data.whatsappAccountId is string && data.whatsappAccountId.size() <= 128)) &&
         data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24 &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         (!('company' in data) || (data.company is string && data.company.size() <= 120)) &&
@@ -121,11 +123,13 @@ service cloud.firestore {
 
     function isValidConversation(data, convId) {
       return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'contactId', 'contactPhone', 'contactName', 'assignedTeam', 'status', 'unreadCount', 'lastMessagePreview', 'lastMessageAt', 'lastInboundAt', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'contactId', 'contactPhone', 'contactName', 'assignedAgentId', 'assignedAgentName', 'assignedTeam', 'status', 'unreadCount', 'lastMessagePreview', 'lastMessageAt', 'lastInboundAt', 'firstResponseSec', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'phoneNumberId', 'whatsappAccountId', 'contactId', 'contactPhone', 'contactName', 'assignedAgentId', 'assignedAgentName', 'assignedTeam', 'status', 'unreadCount', 'lastMessagePreview', 'lastMessageAt', 'lastInboundAt', 'firstResponseSec', 'createdAt', 'updatedAt']) &&
         data.id == convId &&
         isValidId(data.id) &&
         isValidId(data.ownerId) &&
         isValidMemberList(data.memberIds) &&
+        (!('phoneNumberId' in data) || (data.phoneNumberId is string && data.phoneNumberId.size() <= 128)) &&
+        (!('whatsappAccountId' in data) || (data.whatsappAccountId is string && data.whatsappAccountId.size() <= 128)) &&
         isValidId(data.contactId) &&
         data.contactPhone is string && data.contactPhone.size() >= 6 && data.contactPhone.size() <= 24 &&
         data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
@@ -144,11 +148,13 @@ service cloud.firestore {
 
     function isValidMessage(data, msgId) {
       return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'conversationId', 'direction', 'type', 'body', 'status', 'senderId', 'senderName', 'timestamp', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'conversationId', 'direction', 'type', 'body', 'mediaUrl', 'mediaName', 'interactiveData', 'waMessageId', 'status', 'errorMessage', 'senderId', 'senderName', 'timestamp', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'phoneNumberId', 'whatsappAccountId', 'conversationId', 'direction', 'type', 'body', 'mediaUrl', 'mediaName', 'interactiveData', 'waMessageId', 'status', 'errorMessage', 'senderId', 'senderName', 'timestamp', 'createdAt']) &&
         data.id == msgId &&
         isValidId(data.id) &&
         isValidId(data.ownerId) &&
         isValidMemberList(data.memberIds) &&
+        (!('phoneNumberId' in data) || (data.phoneNumberId is string && data.phoneNumberId.size() <= 128)) &&
+        (!('whatsappAccountId' in data) || (data.whatsappAccountId is string && data.whatsappAccountId.size() <= 128)) &&
         isValidId(data.conversationId) &&
         data.direction in ['inbound', 'outbound', 'internal_note', 'call_event'] &&
         data.type in ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'] &&
@@ -167,11 +173,13 @@ service cloud.firestore {
 
     function isValidCallLog(data, callLogId) {
       return data.keys().hasAll(['id', 'ownerId', 'memberIds', 'callId', 'contactPhone', 'contactName', 'direction', 'status', 'durationSec', 'startedAt', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'callId', 'contactId', 'contactPhone', 'contactName', 'agentId', 'agentName', 'direction', 'status', 'durationSec', 'startedAt', 'endedAt', 'recordingUrl', 'notes', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'memberIds', 'phoneNumberId', 'whatsappAccountId', 'callId', 'contactId', 'contactPhone', 'contactName', 'agentId', 'agentName', 'direction', 'status', 'durationSec', 'startedAt', 'endedAt', 'recordingUrl', 'notes', 'createdAt']) &&
         data.id == callLogId &&
         isValidId(data.id) &&
         isValidId(data.ownerId) &&
         isValidMemberList(data.memberIds) &&
+        (!('phoneNumberId' in data) || (data.phoneNumberId is string && data.phoneNumberId.size() <= 128)) &&
+        (!('whatsappAccountId' in data) || (data.whatsappAccountId is string && data.whatsappAccountId.size() <= 128)) &&
         data.callId is string && data.callId.size() >= 1 && data.callId.size() <= 160 &&
         (!('contactId' in data) || (data.contactId is string && data.contactId.size() <= 128)) &&
         data.contactPhone is string && data.contactPhone.size() >= 6 && data.contactPhone.size() <= 24 &&
