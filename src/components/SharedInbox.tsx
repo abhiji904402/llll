@@ -62,6 +62,7 @@ interface SharedInboxProps {
   conversations: Conversation[];
   messages: Message[];
   templates: MessageTemplate[];
+  connectedAppNames?: string[];
   selectedConversationId: string | null;
   onSelectConversation: (conversationId: string) => void;
   onSendMessage: (params: {
@@ -158,6 +159,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
   conversations,
   messages,
   templates,
+  connectedAppNames = [],
   selectedConversationId,
   onSelectConversation,
   onSendMessage,
@@ -868,6 +870,31 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     msg.type === 'video' ||
                     msg.type === 'document' ||
                     msg.type === 'audio';
+                  const isGenericExternalPlaceholder =
+                    isOutbound &&
+                    (msg.senderId === 'external_device' ||
+                      msg.senderName === 'External App / Device' ||
+                      msg.senderName === 'External App / Template' ||
+                      msg.body.startsWith('Message sent from connected app') ||
+                      msg.body.startsWith('External API ') ||
+                      msg.body.includes('Meta status webhook does not include message text'));
+                  const fallbackAppName =
+                    connectedAppNames.length === 1
+                      ? connectedAppNames[0]
+                      : connectedAppNames.length > 1
+                      ? connectedAppNames.join(' / ')
+                      : '';
+                  const senderAlreadyHasAppName =
+                    Boolean(msg.senderName) &&
+                    msg.senderName !== 'External App / Device' &&
+                    msg.senderName !== 'External App / Template';
+                  const displaySenderName =
+                    isGenericExternalPlaceholder && !senderAlreadyHasAppName && fallbackAppName
+                      ? `${fallbackAppName} (Connected App)`
+                      : msg.senderName;
+                  const placeholderAppLabel = senderAlreadyHasAppName
+                    ? msg.senderName.replace(/\s*\(Connected App\)\s*$/i, '').trim()
+                    : fallbackAppName || 'Connected App';
 
                   return (
                     <div
@@ -885,7 +912,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       >
                         <div className="flex items-center justify-between gap-4 mb-1">
                           <span className="text-[11px] font-semibold text-slate-700">
-                            {msg.senderName}
+                            {displaySenderName}
                           </span>
                           <span className="text-[10px] text-slate-500 capitalize">
                             {msg.type !== 'text' ? msg.type.replace('_', ' ') : ''}
@@ -916,29 +943,42 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                           </div>
                         )}
 
-                        {msg.body && (
-                          <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
-                            {msg.body.split(/(https?:\/\/[^\s]+)/gi).map((part, idx) => {
-                              if (/^https?:\/\//i.test(part)) {
-                                const cleaned = part.replace(/[),.;!?]+$/, '');
-                                const trailing = part.slice(cleaned.length);
-                                return (
-                                  <React.Fragment key={idx}>
-                                    <a
-                                      href={cleaned}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-sky-700 underline decoration-sky-400 underline-offset-2 hover:text-sky-900 font-medium break-all"
-                                    >
-                                      {cleaned}
-                                    </a>
-                                    {trailing}
-                                  </React.Fragment>
-                                );
-                              }
-                              return <React.Fragment key={idx}>{part}</React.Fragment>;
-                            })}
-                          </p>
+                        {isGenericExternalPlaceholder ? (
+                          <div className="rounded-lg bg-white/75 border border-emerald-200/80 px-2.5 py-2 space-y-0.5">
+                            <p className="text-xs font-semibold text-emerald-900">
+                              {msg.type === 'template'
+                                ? `Template sent by ${placeholderAppLabel}`
+                                : `Message sent by ${placeholderAppLabel}`}
+                            </p>
+                            <p className="text-[11px] text-slate-600 leading-snug">
+                              Sent automatically via {placeholderAppLabel} (Meta hides message text in status webhooks)
+                            </p>
+                          </div>
+                        ) : (
+                          msg.body && (
+                            <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
+                              {msg.body.split(/(https?:\/\/[^\s]+)/gi).map((part, idx) => {
+                                if (/^https?:\/\//i.test(part)) {
+                                  const cleaned = part.replace(/[),.;!?]+$/, '');
+                                  const trailing = part.slice(cleaned.length);
+                                  return (
+                                    <React.Fragment key={idx}>
+                                      <a
+                                        href={cleaned}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-sky-700 underline decoration-sky-400 underline-offset-2 hover:text-sky-900 font-medium break-all"
+                                      >
+                                        {cleaned}
+                                      </a>
+                                      {trailing}
+                                    </React.Fragment>
+                                  );
+                                }
+                                return <React.Fragment key={idx}>{part}</React.Fragment>;
+                              })}
+                            </p>
+                          )
                         )}
 
                         {msg.interactiveData?.buttons && msg.interactiveData.buttons.length > 0 && (

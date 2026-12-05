@@ -20,9 +20,12 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { subscribeRtdbWebhookHubPulse, subscribeRtdbWorkspacePulse } from '../lib/realtimeDb';
+import { WebhookAppWhatsAppView } from './WebhookAppWhatsAppView';
+import type { Contact, Conversation, Message, MessageTemplate } from '../types';
 
 type HubEventFilter = 'all' | 'messages' | 'statuses' | 'media' | 'calls';
 type LiveFeedTab = 'all' | 'responses' | 'outbound' | 'statuses';
+type HubViewMode = 'chats' | 'manage';
 
 interface ConnectedApp {
   id: string;
@@ -81,12 +84,41 @@ interface WebhookLiveEvent {
 
 interface WebhookHubManagerProps {
   showToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  conversations?: Conversation[];
+  messages?: Message[];
+  contacts?: Contact[];
+  templates?: MessageTemplate[];
+  onSendMessage?: (params: {
+    conversation: Conversation;
+    mode: 'whatsapp' | 'internal_note';
+    type: 'text' | 'image' | 'video' | 'document' | 'audio' | 'interactive' | 'call_permission' | 'template';
+    body: string;
+    mediaUrl?: string;
+    mediaId?: string;
+    mediaName?: string;
+    templateName?: string;
+    templateLanguage?: string;
+    templateVariables?: string[];
+    templateHeaderMediaUrl?: string;
+    throwOnError?: boolean;
+  }) => Promise<void>;
+  onOpenInInbox?: (conversationId: string) => void;
 }
 
-export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
+export function WebhookHubManager({
+  showToast,
+  conversations = [],
+  messages = [],
+  contacts = [],
+  templates = [],
+  onSendMessage,
+  onOpenInInbox,
+}: WebhookHubManagerProps) {
   const [apps, setApps] = useState<ConnectedApp[]>([]);
   const [logs, setLogs] = useState<WebhookDispatchLog[]>([]);
   const [liveEvents, setLiveEvents] = useState<WebhookLiveEvent[]>([]);
+  const [hubViewMode, setHubViewMode] = useState<HubViewMode>('chats');
+  const [selectedAppChatTab, setSelectedAppChatTab] = useState<string>('all');
   const [liveFeedTab, setLiveFeedTab] = useState<LiveFeedTab>('all');
   const [loading, setLoading] = useState(true);
   const [testingId, setTestingId] = useState<string | null>(null);
@@ -277,32 +309,75 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-8 animate-fadeIn">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-md">
-                <Webhook className="w-7 h-7 text-white" />
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight">WhatsApp Webhook Hub & Multi-App Dispatcher</h1>
-            </div>
-            <p className="text-emerald-100 max-w-2xl text-sm leading-relaxed">
-              Connect your Meta WhatsApp Cloud API to this single webhook URL. The Hub receives verified Meta events and forwards them in real-time to your external apps and workflows simultaneously.
-            </p>
+    <div className="p-4 sm:p-6 max-w-[1440px] mx-auto space-y-6 animate-fadeIn">
+      {/* Top Bar: Hub Title + Mode Tabs (App Live Chats WhatsApp Web vs Manage Apps & Logs) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            WhatsApp Webhook Hub
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            {apps.length} connected app{apps.length === 1 ? '' : 's'} · Watch every app&apos;s WhatsApp chats live and reply anytime
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setHubViewMode('chats')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
+                hubViewMode === 'chats'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              App Live Chats ({apps.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubViewMode('manage')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
+                hubViewMode === 'manage'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Webhook className="w-3.5 h-3.5" />
+              Connected Apps &amp; Logs
+            </button>
           </div>
+
           <button
+            type="button"
             onClick={handleOpenAddModal}
-            className="flex items-center gap-2 px-5 py-3 bg-white text-emerald-800 font-semibold rounded-xl shadow-lg hover:bg-emerald-50 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Plus className="w-5 h-5" />
+            <Plus className="w-4 h-4" />
             Connect New App
           </button>
         </div>
       </div>
 
+      {hubViewMode === 'chats' && onSendMessage ? (
+        <WebhookAppWhatsAppView
+          apps={apps}
+          logs={logs}
+          liveEvents={liveEvents}
+          conversations={conversations}
+          messages={messages}
+          contacts={contacts}
+          templates={templates}
+          selectedAppTab={selectedAppChatTab}
+          onSelectAppTab={setSelectedAppChatTab}
+          onConnectNewApp={handleOpenAddModal}
+          onSendMessage={onSendMessage}
+          onOpenInInbox={onOpenInInbox}
+          showToast={showToast}
+        />
+      ) : (
+        <div className="space-y-8">
       {/* Meta Webhook Setup Box */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -432,7 +507,18 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
                 </div>
 
                 <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedAppChatTab(app.id);
+                        setHubViewMode('chats');
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition cursor-pointer whitespace-nowrap"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      Live Chats
+                    </button>
                     <button
                       onClick={() => void handleTestApp(app.id)}
                       disabled={testingId === app.id}
@@ -706,6 +792,8 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
           )}
         </div>
       </div>
+        </div>
+      )}
 
       {/* Add / Edit Connected App Modal */}
       {modalOpen && (

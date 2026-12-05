@@ -488,6 +488,7 @@ export default function App() {
 
   // Shared RBAC Workspace & Team Management State (Express backend)
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
+  const [connectedAppNames, setConnectedAppNames] = useState<string[]>([]);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [serverAgents, setServerAgents] = useState<AgentProfile[]>([]);
@@ -1006,11 +1007,39 @@ export default function App() {
 
       if (existingKey) {
         const existing = map.get(existingKey)!;
-        if ((statusRank[normalized.status] || 0) > (statusRank[existing.status] || 0)) {
+        const isPlaceholderText = (text: string) =>
+          text.startsWith('Message sent from connected app') ||
+          text.startsWith('External API ') ||
+          text.includes('Meta status webhook does not include message text');
+        const isExistingPlaceholder =
+          existing.senderId === 'external_device' || isPlaceholderText(existing.body);
+        const isIncomingPlaceholder =
+          normalized.senderId === 'external_device' || isPlaceholderText(normalized.body);
+
+        const bestStatus =
+          (statusRank[normalized.status] || 0) > (statusRank[existing.status] || 0)
+            ? normalized.status
+            : existing.status;
+
+        if (isExistingPlaceholder && !isIncomingPlaceholder) {
           map.set(existingKey, {
             ...existing,
-            status: normalized.status,
+            ...normalized,
+            id: existing.id,
+            status: bestStatus,
             errorMessage: normalized.errorMessage || existing.errorMessage,
+          });
+        } else {
+          map.set(existingKey, {
+            ...existing,
+            status: bestStatus,
+            errorMessage: normalized.errorMessage || existing.errorMessage,
+            ...(!existing.interactiveData && normalized.interactiveData
+              ? { interactiveData: normalized.interactiveData }
+              : {}),
+            ...(!existing.mediaUrl && normalized.mediaUrl
+              ? { mediaUrl: normalized.mediaUrl, mediaName: normalized.mediaName }
+              : {}),
           });
         }
         return;
@@ -1223,6 +1252,7 @@ export default function App() {
         const wsState = await apiFetch<{
           ok: boolean;
           isAdmin: boolean;
+          connectedAppNames?: string[];
           agents: AgentProfile[];
           contacts: Contact[];
           conversations: Conversation[];
@@ -1254,6 +1284,9 @@ export default function App() {
         }
 
         setServerIsAdmin(Boolean(wsState.isAdmin));
+        if (Array.isArray(wsState.connectedAppNames)) {
+          setConnectedAppNames(wsState.connectedAppNames);
+        }
         setServerAgents(Array.isArray(wsState.agents) ? wsState.agents : []);
         setServerContacts(Array.isArray(wsState.contacts) ? wsState.contacts : []);
         setServerConversations(Array.isArray(wsState.conversations) ? wsState.conversations : []);
@@ -2186,8 +2219,27 @@ export default function App() {
           return [optimisticConv, ...prev];
         };
 
+        const isPlaceholderBodyText = (text: string) =>
+          text.startsWith('Message sent from connected app') ||
+          text.startsWith('External API ') ||
+          text.includes('Meta status webhook does not include message text');
+
         const upsertMsgList = (prev: Message[]): Message[] => {
-          if (prev.some((m) => m.id === msgId || (waMessageId && m.waMessageId === waMessageId))) {
+          const existingIdx = prev.findIndex(
+            (m) => m.id === msgId || (waMessageId && m.waMessageId === waMessageId)
+          );
+          if (existingIdx >= 0) {
+            const existing = prev[existingIdx];
+            const isExistingPlaceholder =
+              existing.senderId === 'external_device' || isPlaceholderBodyText(existing.body);
+            const isIncomingReal = !isPlaceholderBodyText(body);
+            if (isExistingPlaceholder && isIncomingReal) {
+              return prev.map((m, idx) =>
+                idx === existingIdx
+                  ? { ...m, ...newBotMsg, id: m.id, status: m.status || newBotMsg.status }
+                  : m
+              );
+            }
             return prev;
           }
           return [...prev, newBotMsg];
@@ -2200,7 +2252,17 @@ export default function App() {
 
         // 2. Non-blocking Firestore persistence in background
         try {
-          const msgRef = doc(db, 'messages', msgId);
+          const isIncomingRealBody = Boolean(body.trim()) && !isPlaceholderBodyText(body);
+          const matchedPlaceholder =
+            isIncomingRealBody && waMessageId
+              ? messagesRef.current.find(
+                  (m) =>
+                    m.waMessageId === waMessageId &&
+                    (m.senderId === 'external_device' || isPlaceholderBodyText(m.body))
+                )
+              : undefined;
+
+          const msgRef = doc(db, 'messages', matchedPlaceholder?.id || msgId);
           const existingMsgSnap = await safeGetExistingDoc(msgRef);
           if (!existingMsgSnap) {
             const conv = await ensureConversationForPhone(
@@ -2234,6 +2296,25 @@ export default function App() {
                   senderName,
                   timestamp,
                   createdAt: serverTimestamp(),
+                })
+              );
+            }
+          } else if (isIncomingRealBody) {
+            const existingData = existingMsgSnap.data() as Partial<Message> | undefined;
+            const existingBody = String(existingData?.body || '');
+            const isExistingPlaceholder =
+              existingData?.senderId === 'external_device' || isPlaceholderBodyText(existingBody);
+            if (isExistingPlaceholder) {
+              await updateDoc(
+                msgRef,
+                stripUndefined({
+                  body,
+                  type: normalizedType,
+                  senderId: 'ivr_bot',
+                  senderName,
+                  ...(mediaUrl ? { mediaUrl } : {}),
+                  ...(mediaName ? { mediaName } : {}),
+                  ...(interactiveData ? { interactiveData } : {}),
                 })
               );
             }
@@ -5428,6 +5509,7 @@ export default function App() {
                   conversations={mergedConversations}
                   messages={mergedMessages}
                   templates={mergedTemplates}
+                  connectedAppNames={connectedAppNames}
                   selectedConversationId={selectedConversationId}
                   onSelectConversation={(id) => void handleSelectConversation(id)}
                   onSendMessage={handleSendMessage}
@@ -5555,7 +5637,18 @@ export default function App() {
             )}
 
             {activeTab === 'hub' && isAdmin && (
-              <WebhookHubManager showToast={showToast} />
+              <WebhookHubManager
+                showToast={showToast}
+                conversations={mergedConversations}
+                messages={mergedMessages}
+                contacts={mergedContacts}
+                templates={mergedTemplates}
+                onSendMessage={handleSendMessage}
+                onOpenInInbox={(convId) => {
+                  setActiveTab('inbox');
+                  void handleSelectConversation(convId);
+                }}
+              />
             )}
 
             {activeTab === 'analytics' && isAdmin && (

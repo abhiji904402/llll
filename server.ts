@@ -1251,6 +1251,375 @@ async function evaluateIvrFlowForInbound(params: {
   }
 }
 
+interface ExtractedMetaMessage {
+  body: string;
+  selectedOptionId?: string;
+  selectedOptionTitle?: string;
+  mediaUrl?: string;
+  mediaName?: string;
+  templateName?: string;
+  callPermissionAccepted?: boolean;
+  unsupportedDetail?: string;
+}
+
+function formatFlowFieldLabel(key: string): string {
+  return key
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function extractMetaMessageDetails(
+  m: Record<string, unknown>,
+  options: {
+    isEcho: boolean;
+    targetPhoneNumberId?: string;
+    isSimulated?: boolean;
+  }
+): ExtractedMetaMessage {
+  const msgType = String(m.type || 'text').toLowerCase();
+  let body = '';
+  let selectedOptionId: string | undefined;
+  let selectedOptionTitle: string | undefined;
+  let mediaUrl: string | undefined;
+  let mediaName: string | undefined;
+  let templateName: string | undefined;
+  let callPermissionAccepted: boolean | undefined;
+  let unsupportedDetail: string | undefined;
+
+  if (msgType === 'text') {
+    body = String((m.text as { body?: string } | undefined)?.body || '');
+  } else if (msgType === 'template') {
+    const tpl = m.template as
+      | {
+          name?: string;
+          language?: { code?: string };
+          components?: Array<{
+            type?: string;
+            parameters?: Array<{
+              type?: string;
+              text?: string;
+              currency?: { fallback_value?: string };
+              date_time?: { fallback_value?: string };
+              document?: { filename?: string };
+              image?: { link?: string };
+            }>;
+          }>;
+        }
+      | undefined;
+    templateName = tpl?.name;
+    const paramTexts = (tpl?.components || [])
+      .flatMap((c) => c.parameters || [])
+      .map(
+        (p) =>
+          p.text ||
+          p.currency?.fallback_value ||
+          p.date_time?.fallback_value ||
+          p.document?.filename ||
+          ''
+      )
+      .filter(Boolean);
+    body = templateName
+      ? `Template: ${templateName}${paramTexts.length ? ` (${paramTexts.join(', ')})` : ''}`
+      : options.isEcho
+      ? 'Template message sent from phone'
+      : 'Template message';
+  } else if (msgType === 'interactive') {
+    const interactive = m.interactive as
+      | {
+          type?: string;
+          button_reply?: { id?: string; title?: string };
+          list_reply?: { id?: string; title?: string; description?: string };
+          nfm_reply?: { response_json?: string; body?: string; name?: string };
+          call_permission_reply?: { response?: string };
+          header?: { text?: string };
+          body?: { text?: string };
+          footer?: { text?: string };
+          action?: {
+            button?: string;
+            buttons?: Array<{ reply?: { title?: string } }>;
+            parameters?: { flow_cta?: string };
+          };
+        }
+      | undefined;
+
+    if (interactive?.button_reply) {
+      selectedOptionId = interactive.button_reply.id;
+      selectedOptionTitle = interactive.button_reply.title;
+      body = selectedOptionTitle || selectedOptionId || 'Button selected';
+    } else if (interactive?.list_reply) {
+      selectedOptionId = interactive.list_reply.id;
+      selectedOptionTitle = interactive.list_reply.title;
+      const desc = interactive.list_reply.description?.trim();
+      body = selectedOptionTitle
+        ? desc
+          ? `${selectedOptionTitle} — ${desc}`
+          : selectedOptionTitle
+        : selectedOptionId || 'Menu option selected';
+    } else if (interactive?.nfm_reply) {
+      const nfm = interactive.nfm_reply;
+      let parsedSummary = '';
+      if (typeof nfm.response_json === 'string' && nfm.response_json.trim()) {
+        try {
+          const parsed = JSON.parse(nfm.response_json) as Record<string, unknown>;
+          const entries = Object.entries(parsed)
+            .filter(([k, v]) => k !== 'flow_token' && v !== null && v !== undefined && String(v).trim() !== '')
+            .slice(0, 12)
+            .map(([k, v]) => `${formatFlowFieldLabel(k)}: ${Array.isArray(v) ? v.join(', ') : String(v)}`);
+          if (entries.length > 0) {
+            parsedSummary = entries.join('\n');
+          }
+        } catch {
+          parsedSummary = nfm.response_json.slice(0, 300);
+        }
+      }
+      body =
+        parsedSummary ||
+        nfm.body ||
+        (nfm.name ? `Flow response: ${nfm.name}` : 'Submitted WhatsApp Flow form');
+    } else if (interactive?.call_permission_reply) {
+      const accepted = interactive.call_permission_reply.response === 'accept';
+      callPermissionAccepted = accepted;
+      body = accepted
+        ? 'Customer granted WhatsApp call permission (valid 7 days).'
+        : 'Customer declined WhatsApp call permission.';
+    } else {
+      const textParts = [
+        interactive?.header?.text,
+        interactive?.body?.text,
+        interactive?.footer?.text,
+      ].filter(Boolean);
+      const btnLabels = (interactive?.action?.buttons || [])
+        .map((b) => b.reply?.title)
+        .filter(Boolean);
+      const cta = interactive?.action?.parameters?.flow_cta || interactive?.action?.button;
+      if (btnLabels.length > 0) {
+        textParts.push(`[${btnLabels.join(' | ')}]`);
+      } else if (cta) {
+        textParts.push(`[${cta}]`);
+      }
+      body =
+        textParts.join('\n') ||
+        (options.isEcho ? 'Interactive message sent from phone' : 'Interactive message');
+    }
+  } else if (msgType === 'button') {
+    const btn = m.button as { text?: string; payload?: string } | undefined;
+    selectedOptionId = btn?.payload;
+    selectedOptionTitle = btn?.text;
+    body =
+      btn?.text ||
+      btn?.payload ||
+      (options.isEcho ? 'Button message sent from phone' : 'Quick reply button tapped');
+  } else if (msgType === 'image') {
+    const img = m.image as
+      | { id?: string; caption?: string; link?: string; mime_type?: string }
+      | undefined;
+    body = img?.caption || 'Image attachment';
+    const imgId = img?.id && isValidWhatsAppMediaId(img.id) ? img.id : '';
+    mediaUrl = img?.link || (imgId ? `/api/whatsapp/media/${encodeURIComponent(imgId)}` : undefined);
+    mediaName = inferMediaFilename(img?.mime_type, 'image');
+    if (imgId && !options.isSimulated) {
+      void downloadWhatsAppMedia(imgId, options.targetPhoneNumberId || undefined).catch(() => {});
+    }
+  } else if (msgType === 'document') {
+    const docObj = m.document as
+      | { id?: string; caption?: string; filename?: string; link?: string; mime_type?: string }
+      | undefined;
+    mediaName = inferMediaFilename(docObj?.mime_type, 'document', docObj?.filename);
+    body = docObj?.caption || mediaName || 'Document attachment';
+    const docId = docObj?.id && isValidWhatsAppMediaId(docObj.id) ? docObj.id : '';
+    mediaUrl = docObj?.link || (docId ? `/api/whatsapp/media/${encodeURIComponent(docId)}` : undefined);
+    if (docId && !options.isSimulated) {
+      void downloadWhatsAppMedia(docId, options.targetPhoneNumberId || undefined).catch(() => {});
+    }
+  } else if (msgType === 'audio') {
+    const aud = m.audio as
+      | { id?: string; link?: string; mime_type?: string; voice?: boolean }
+      | undefined;
+    body = aud?.voice ? 'Voice note' : 'Audio attachment';
+    const audId = aud?.id && isValidWhatsAppMediaId(aud.id) ? aud.id : '';
+    mediaUrl = aud?.link || (audId ? `/api/whatsapp/media/${encodeURIComponent(audId)}` : undefined);
+    mediaName = inferMediaFilename(aud?.mime_type, 'audio');
+    if (audId && !options.isSimulated) {
+      void downloadWhatsAppMedia(audId, options.targetPhoneNumberId || undefined).catch(() => {});
+    }
+  } else if (msgType === 'video') {
+    const vid = m.video as
+      | { id?: string; caption?: string; link?: string; mime_type?: string }
+      | undefined;
+    body = vid?.caption || 'Video attachment';
+    const vidId = vid?.id && isValidWhatsAppMediaId(vid.id) ? vid.id : '';
+    mediaUrl = vid?.link || (vidId ? `/api/whatsapp/media/${encodeURIComponent(vidId)}` : undefined);
+    mediaName = inferMediaFilename(vid?.mime_type, 'video');
+    if (vidId && !options.isSimulated) {
+      void downloadWhatsAppMedia(vidId, options.targetPhoneNumberId || undefined).catch(() => {});
+    }
+  } else if (msgType === 'sticker') {
+    const stk = m.sticker as { id?: string; link?: string; mime_type?: string } | undefined;
+    body = 'Sticker';
+    const stkId = stk?.id && isValidWhatsAppMediaId(stk.id) ? stk.id : '';
+    mediaUrl = stk?.link || (stkId ? `/api/whatsapp/media/${encodeURIComponent(stkId)}` : undefined);
+    mediaName = inferMediaFilename(stk?.mime_type, 'sticker');
+    if (stkId && !options.isSimulated) {
+      void downloadWhatsAppMedia(stkId, options.targetPhoneNumberId || undefined).catch(() => {});
+    }
+  } else if (msgType === 'location') {
+    const loc = m.location as
+      | { name?: string; address?: string; latitude?: number; longitude?: number }
+      | undefined;
+    const place = [loc?.name, loc?.address].filter(Boolean).join(' · ');
+    const coords =
+      loc?.latitude !== undefined && loc?.longitude !== undefined
+        ? `(${loc.latitude}, ${loc.longitude})`
+        : '';
+    body = place ? `${place}${coords ? ` ${coords}` : ''}` : `Location ${coords}`.trim();
+  } else if (msgType === 'reaction') {
+    const react = m.reaction as { emoji?: string } | undefined;
+    body = react?.emoji ? `Reacted with ${react.emoji}` : 'Removed reaction';
+  } else if (msgType === 'contacts') {
+    const sharedContacts = Array.isArray(m.contacts)
+      ? (m.contacts as Array<{
+          name?: { formatted_name?: string; first_name?: string; last_name?: string };
+          phones?: Array<{ phone?: string; wa_id?: string }>;
+        }>)
+      : [];
+    const formatted = sharedContacts
+      .slice(0, 5)
+      .map((c) => {
+        const name =
+          c.name?.formatted_name ||
+          [c.name?.first_name, c.name?.last_name].filter(Boolean).join(' ') ||
+          'Contact';
+        const phone = c.phones?.[0]?.phone || c.phones?.[0]?.wa_id || '';
+        return phone ? `${name} (${phone})` : name;
+      })
+      .filter(Boolean);
+    body = formatted.length > 0 ? `Shared contact: ${formatted.join(', ')}` : 'Shared a contact card';
+  } else if (msgType === 'order') {
+    const order = m.order as
+      | {
+          text?: string;
+          product_items?: Array<{
+            product_retailer_id?: string;
+            quantity?: number;
+            item_price?: number;
+            currency?: string;
+          }>;
+        }
+      | undefined;
+    const items = Array.isArray(order?.product_items) ? order.product_items : [];
+    const itemLines = items.slice(0, 10).map((it) => {
+      const qty = it.quantity ?? 1;
+      const sku = it.product_retailer_id || 'Item';
+      const price =
+        it.item_price !== undefined ? ` @ ${it.currency || ''} ${it.item_price}`.trim() : '';
+      return `${qty}x ${sku}${price}`;
+    });
+    const total = items.reduce(
+      (sum, it) => sum + Number(it.quantity ?? 1) * Number(it.item_price ?? 0),
+      0
+    );
+    const currency = items.find((it) => it.currency)?.currency || '';
+    const parts = [
+      itemLines.length > 0 ? `Catalog Order: ${itemLines.join(', ')}` : 'WhatsApp Catalog Order',
+      total > 0 ? `Total: ${currency ? `${currency} ` : ''}${total}` : '',
+      order?.text ? `Note: ${order.text}` : '',
+    ].filter(Boolean);
+    body = parts.join('\n');
+  } else if (msgType === 'system') {
+    const sys = m.system as { body?: string; type?: string } | undefined;
+    body = sys?.body || (sys?.type ? `WhatsApp system update (${sys.type})` : 'WhatsApp system update');
+  } else if (msgType === 'request_welcome') {
+    body = 'Customer opened chat (Welcome trigger)';
+  } else if (msgType === 'unsupported') {
+    // Check if Meta attached any readable sub-payload despite type="unsupported"
+    const fallbackText =
+      (m.text as { body?: string } | undefined)?.body ||
+      (m.button as { text?: string; payload?: string } | undefined)?.text ||
+      (m.button as { payload?: string } | undefined)?.payload ||
+      (m.system as { body?: string } | undefined)?.body ||
+      (m.reaction as { emoji?: string } | undefined)?.emoji ||
+      '';
+    const unsup = m.unsupported as { type?: string } | undefined;
+    const unsupType = String(unsup?.type || '').toLowerCase();
+    const firstErr = Array.isArray(m.errors)
+      ? (m.errors[0] as
+          | { code?: number; title?: string; message?: string; error_data?: { details?: string } }
+          | undefined)
+      : undefined;
+    const errCode = firstErr?.code;
+    const errTitle = firstErr?.title || firstErr?.message || '';
+    const errDetails = firstErr?.error_data?.details || '';
+    const topKeys = Object.keys(m).filter(
+      (k) => !['from', 'to', 'id', 'timestamp', 'type', 'context'].includes(k)
+    );
+    unsupportedDetail = [
+      unsupType ? `unsupported.type=${unsupType}` : '',
+      errCode ? `error=${errCode}` : '',
+      errTitle ? `title=${errTitle}` : '',
+      errDetails ? `details=${errDetails}` : '',
+      topKeys.length ? `keys=[${topKeys.join(',')}]` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    if (fallbackText.trim()) {
+      body = fallbackText.trim();
+    } else if (unsupType === 'edit') {
+      body = options.isEcho
+        ? 'Edited a message from WhatsApp Business Phone (Meta Cloud API hides edited text)'
+        : 'Customer edited a message (Meta Cloud API hides edited text)';
+    } else if (unsupType === 'revoke') {
+      body = options.isEcho
+        ? 'Deleted a message from WhatsApp Business Phone'
+        : 'Customer deleted a message';
+    } else if (unsupType === 'poll') {
+      body = options.isEcho
+        ? 'Sent a WhatsApp Poll from phone'
+        : 'Customer sent or voted on a WhatsApp Poll';
+    } else if (unsupType === 'button') {
+      body = 'Button reply (unsupported by Meta Cloud API)';
+    } else if (unsupType) {
+      body = `WhatsApp ${unsupType} event (content not delivered by Meta Cloud API)`;
+    } else if (errDetails && !/message type is not currently supported/i.test(errDetails)) {
+      body = `WhatsApp item not supported by Cloud API (${errDetails})`;
+    } else {
+      body = options.isEcho
+        ? 'Sent an unsupported WhatsApp item from phone (Poll / View-Once / Edit — hidden by Meta API)'
+        : 'WhatsApp interactive/special item (Edited, Deleted, Poll, or View-Once — Meta Cloud API hides its content)';
+    }
+  } else {
+    body = options.isEcho
+      ? `Sent WhatsApp ${msgType} from phone`
+      : `Received WhatsApp ${msgType} message`;
+  }
+
+  // Append Click-to-WhatsApp Ad referral info if present
+  const referral = m.referral as { headline?: string; body?: string; source_type?: string } | undefined;
+  if (referral && (referral.headline || referral.body)) {
+    const adLabel = [referral.headline, referral.body].filter(Boolean).join(' — ').slice(0, 180);
+    body = body ? `${body}\n[Ad Referral: ${adLabel}]` : `[Ad Referral: ${adLabel}]`;
+  }
+
+  if (!body.trim()) {
+    body = options.isEcho
+      ? `Sent WhatsApp ${msgType} from phone`
+      : `Received WhatsApp ${msgType} message`;
+  }
+
+  return {
+    body,
+    selectedOptionId,
+    selectedOptionTitle,
+    mediaUrl,
+    mediaName,
+    templateName,
+    callPermissionAccepted,
+    unsupportedDetail,
+  };
+}
+
 async function processMetaWebhookPayload(payload: Record<string, unknown>, isSimulated: boolean): Promise<void> {
   const entries = Array.isArray(payload.entry) ? payload.entry : [];
   const activePhoneNumberId = getActivePhoneNumberId();
@@ -1314,126 +1683,44 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
             const msgType = String(m.type || 'text');
             const contactName = contactNameMap.get(fromPhone) || `+${fromPhone}`;
 
-            let body = '';
-            let selectedOptionId: string | undefined;
-            let selectedOptionTitle: string | undefined;
-            let mediaUrl: string | undefined;
-            let mediaName: string | undefined;
+            const extracted = extractMetaMessageDetails(m, {
+              isEcho: false,
+              targetPhoneNumberId,
+              isSimulated,
+            });
+            const body = extracted.body;
+            const selectedOptionId = extracted.selectedOptionId;
+            const selectedOptionTitle = extracted.selectedOptionTitle;
+            const mediaUrl = extracted.mediaUrl;
+            const mediaName = extracted.mediaName;
 
-            if (msgType === 'text') {
-              body = String((m.text as { body?: string } | undefined)?.body || '');
-            } else if (msgType === 'interactive') {
-              const interactive = m.interactive as {
-                type?: string;
-                button_reply?: { id?: string; title?: string };
-                list_reply?: { id?: string; title?: string };
-                call_permission_reply?: { response?: string };
-              };
-              if (interactive?.button_reply) {
-                selectedOptionId = interactive.button_reply.id;
-                selectedOptionTitle = interactive.button_reply.title;
-                body = selectedOptionTitle || selectedOptionId || 'Button selected';
-              } else if (interactive?.list_reply) {
-                selectedOptionId = interactive.list_reply.id;
-                selectedOptionTitle = interactive.list_reply.title;
-                body = selectedOptionTitle || selectedOptionId || 'Menu option selected';
-              } else if (interactive?.call_permission_reply) {
-                const accepted = interactive.call_permission_reply.response === 'accept';
-                const permPhone = fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`;
-                if (isActivePhoneMatch) {
-                  const assignedPermUid = await getAssignedAgentForPhone(permPhone, scopeMeta);
-                  broadcastToAgents(
-                    'webhook:call_permission',
-                    {
-                      fromPhone: permPhone,
-                      contactName,
-                      granted: accepted,
-                      expiresAt: accepted ? Date.now() + 7 * 24 * 60 * 60 * 1000 : undefined,
-                      ...scopeMeta,
-                    },
-                    { targetAgentUid: assignedPermUid, notifyAllRefresh: !assignedPermUid }
-                  );
-                }
-                body = accepted
-                  ? 'Customer granted WhatsApp call permission (valid 7 days).'
-                  : 'Customer declined WhatsApp call permission.';
-              }
-            } else if (msgType === 'button') {
-              const btn = m.button as { text?: string; payload?: string } | undefined;
-              selectedOptionId = btn?.payload;
-              selectedOptionTitle = btn?.text;
-              body = btn?.text || btn?.payload || 'Quick reply button tapped';
-            } else if (msgType === 'image') {
-              const img = m.image as
-                | { id?: string; caption?: string; link?: string; mime_type?: string }
-                | undefined;
-              body = img?.caption || 'Image attachment';
-              const imgId = img?.id && isValidWhatsAppMediaId(img.id) ? img.id : '';
-              mediaUrl = img?.link || (imgId ? `/api/whatsapp/media/${encodeURIComponent(imgId)}` : undefined);
-              mediaName = inferMediaFilename(img?.mime_type, 'image');
-              if (imgId && !isSimulated) {
-                void downloadWhatsAppMedia(imgId, targetPhoneNumberId || undefined).catch(() => {});
-              }
-            } else if (msgType === 'document') {
-              const docObj = m.document as
-                | { id?: string; caption?: string; filename?: string; link?: string; mime_type?: string }
-                | undefined;
-              mediaName = inferMediaFilename(docObj?.mime_type, 'document', docObj?.filename);
-              body = docObj?.caption || mediaName || 'Document attachment';
-              const docId = docObj?.id && isValidWhatsAppMediaId(docObj.id) ? docObj.id : '';
-              mediaUrl = docObj?.link || (docId ? `/api/whatsapp/media/${encodeURIComponent(docId)}` : undefined);
-              if (docId && !isSimulated) {
-                void downloadWhatsAppMedia(docId, targetPhoneNumberId || undefined).catch(() => {});
-              }
-            } else if (msgType === 'audio') {
-              const aud = m.audio as
-                | { id?: string; link?: string; mime_type?: string; voice?: boolean }
-                | undefined;
-              body = aud?.voice ? 'Voice note' : 'Audio attachment';
-              const audId = aud?.id && isValidWhatsAppMediaId(aud.id) ? aud.id : '';
-              mediaUrl = aud?.link || (audId ? `/api/whatsapp/media/${encodeURIComponent(audId)}` : undefined);
-              mediaName = inferMediaFilename(aud?.mime_type, 'audio');
-              if (audId && !isSimulated) {
-                void downloadWhatsAppMedia(audId, targetPhoneNumberId || undefined).catch(() => {});
-              }
-            } else if (msgType === 'video') {
-              const vid = m.video as
-                | { id?: string; caption?: string; link?: string; mime_type?: string }
-                | undefined;
-              body = vid?.caption || 'Video attachment';
-              const vidId = vid?.id && isValidWhatsAppMediaId(vid.id) ? vid.id : '';
-              mediaUrl = vid?.link || (vidId ? `/api/whatsapp/media/${encodeURIComponent(vidId)}` : undefined);
-              mediaName = inferMediaFilename(vid?.mime_type, 'video');
-              if (vidId && !isSimulated) {
-                void downloadWhatsAppMedia(vidId, targetPhoneNumberId || undefined).catch(() => {});
-              }
-            } else if (msgType === 'sticker') {
-              const stk = m.sticker as
-                | { id?: string; link?: string; mime_type?: string }
-                | undefined;
-              body = 'Sticker';
-              const stkId = stk?.id && isValidWhatsAppMediaId(stk.id) ? stk.id : '';
-              mediaUrl = stk?.link || (stkId ? `/api/whatsapp/media/${encodeURIComponent(stkId)}` : undefined);
-              mediaName = inferMediaFilename(stk?.mime_type, 'sticker');
-              if (stkId && !isSimulated) {
-                void downloadWhatsAppMedia(stkId, targetPhoneNumberId || undefined).catch(() => {});
-              }
-            } else if (msgType === 'location') {
-              const loc = m.location as { name?: string; address?: string; latitude?: number; longitude?: number } | undefined;
-              body = loc?.name || loc?.address || `Location (${loc?.latitude ?? ''}, ${loc?.longitude ?? ''})`;
-            } else if (msgType === 'reaction') {
-              const react = m.reaction as { emoji?: string } | undefined;
-              body = react?.emoji ? `Reacted with ${react.emoji}` : 'Removed reaction';
-            } else if (msgType === 'contacts') {
-              body = 'Shared a contact card';
-            } else if (msgType === 'order') {
-              body = 'Sent a WhatsApp catalog order';
-            } else {
-              body = `Received WhatsApp ${msgType} message`;
+            if (extracted.callPermissionAccepted !== undefined && isActivePhoneMatch) {
+              const permPhone = fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`;
+              const assignedPermUid = await getAssignedAgentForPhone(permPhone, scopeMeta);
+              broadcastToAgents(
+                'webhook:call_permission',
+                {
+                  fromPhone: permPhone,
+                  contactName,
+                  granted: extracted.callPermissionAccepted,
+                  expiresAt: extracted.callPermissionAccepted
+                    ? Date.now() + 7 * 24 * 60 * 60 * 1000
+                    : undefined,
+                  ...scopeMeta,
+                },
+                { targetAgentUid: assignedPermUid, notifyAllRefresh: !assignedPermUid }
+              );
             }
 
-            if (!body.trim()) {
-              body = `Received WhatsApp ${msgType} message`;
+            if (msgType === 'unsupported' && extracted.unsupportedDetail) {
+              recordWebhookDiagnostic({
+                method: 'POST',
+                statusCode: 200,
+                field: 'messages.unsupported',
+                phoneNumberId: targetPhoneNumberId || undefined,
+                signatureStatus: 'VALID',
+                summary: `Unsupported inbound message from ${fromPhone}: ${extracted.unsupportedDetail}`,
+              });
             }
 
             const normalizedFrom = fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`;
@@ -1574,6 +1861,14 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
               }>)
             : [];
 
+          const activeConnectedAppNames =
+            statuses.length > 0
+              ? (await listConnectedApps())
+                  .filter((a) => a.active !== false)
+                  .map((a) => a.name.trim())
+                  .filter(Boolean)
+              : [];
+
           for (const st of statuses) {
             if (st.id && st.status) {
               const firstErr = st.errors?.[0];
@@ -1592,6 +1887,7 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
                   pricingCategory: st.pricing?.category,
                   originType: st.conversation?.origin?.type,
                   bizOpaqueData: st.biz_opaque_callback_data,
+                  connectedAppNames: activeConnectedAppNames,
                   ...scopeMeta,
                 }
               );
@@ -1692,93 +1988,25 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
             const msgType = String(echo.type || 'text');
             const normalizedTo = toPhone.startsWith('+') ? toPhone : `+${toPhone}`;
 
-            let body = '';
-            let mediaUrl: string | undefined;
-            let mediaName: string | undefined;
-            let templateName: string | undefined;
+            const extractedEcho = extractMetaMessageDetails(echo, {
+              isEcho: true,
+              targetPhoneNumberId,
+              isSimulated,
+            });
+            const body = extractedEcho.body;
+            const mediaUrl = extractedEcho.mediaUrl;
+            const mediaName = extractedEcho.mediaName;
+            const templateName = extractedEcho.templateName;
 
-            if (msgType === 'text') {
-              body = String((echo.text as { body?: string } | undefined)?.body || '');
-            } else if (msgType === 'template') {
-              const tpl = echo.template as
-                | {
-                    name?: string;
-                    language?: { code?: string };
-                    components?: Array<{
-                      type?: string;
-                      parameters?: Array<{ type?: string; text?: string }>;
-                    }>;
-                  }
-                | undefined;
-              templateName = tpl?.name;
-              const paramTexts = (tpl?.components || [])
-                .flatMap((c) => c.parameters || [])
-                .map((p) => p.text)
-                .filter(Boolean);
-              body = templateName
-                ? `Template: ${templateName}${paramTexts.length ? ` (${paramTexts.join(', ')})` : ''}`
-                : 'Template message sent from phone';
-            } else if (msgType === 'interactive') {
-              const inter = echo.interactive as
-                | {
-                    header?: { text?: string };
-                    body?: { text?: string };
-                    footer?: { text?: string };
-                  }
-                | undefined;
-              body = [inter?.header?.text, inter?.body?.text, inter?.footer?.text]
-                .filter(Boolean)
-                .join('\n') || 'Interactive message sent from phone';
-            } else if (msgType === 'button') {
-              const btn = echo.button as { text?: string; payload?: string } | undefined;
-              body = btn?.text || btn?.payload || 'Button message sent from phone';
-            } else if (msgType === 'image') {
-              const img = echo.image as { id?: string; caption?: string; link?: string; mime_type?: string } | undefined;
-              body = img?.caption || 'Image attachment';
-              const id = img?.id && isValidWhatsAppMediaId(img.id) ? img.id : '';
-              mediaUrl = img?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-              mediaName = inferMediaFilename(img?.mime_type, 'image');
-              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
-            } else if (msgType === 'video') {
-              const vid = echo.video as { id?: string; caption?: string; link?: string; mime_type?: string } | undefined;
-              body = vid?.caption || 'Video attachment';
-              const id = vid?.id && isValidWhatsAppMediaId(vid.id) ? vid.id : '';
-              mediaUrl = vid?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-              mediaName = inferMediaFilename(vid?.mime_type, 'video');
-              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
-            } else if (msgType === 'document') {
-              const docObj = echo.document as { id?: string; caption?: string; filename?: string; link?: string; mime_type?: string } | undefined;
-              mediaName = inferMediaFilename(docObj?.mime_type, 'document', docObj?.filename);
-              body = docObj?.caption || mediaName || 'Document attachment';
-              const id = docObj?.id && isValidWhatsAppMediaId(docObj.id) ? docObj.id : '';
-              mediaUrl = docObj?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
-            } else if (msgType === 'audio') {
-              const aud = echo.audio as { id?: string; link?: string; mime_type?: string; voice?: boolean } | undefined;
-              body = aud?.voice ? 'Voice note' : 'Audio attachment';
-              const id = aud?.id && isValidWhatsAppMediaId(aud.id) ? aud.id : '';
-              mediaUrl = aud?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-              mediaName = inferMediaFilename(aud?.mime_type, 'audio');
-              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
-            } else if (msgType === 'sticker') {
-              const stk = echo.sticker as { id?: string; link?: string; mime_type?: string } | undefined;
-              body = 'Sticker';
-              const id = stk?.id && isValidWhatsAppMediaId(stk.id) ? stk.id : '';
-              mediaUrl = stk?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
-              mediaName = inferMediaFilename(stk?.mime_type, 'sticker');
-              if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
-            } else if (msgType === 'location') {
-              const loc = echo.location as { name?: string; address?: string; latitude?: number; longitude?: number } | undefined;
-              body = loc?.name || loc?.address || `Location (${loc?.latitude ?? ''}, ${loc?.longitude ?? ''})`;
-            } else if (msgType === 'contacts') {
-              body = 'Shared a contact card';
-            } else if (msgType === 'order') {
-              body = 'Sent a catalog order';
-            } else if (msgType === 'reaction') {
-              const react = echo.reaction as { emoji?: string } | undefined;
-              body = react?.emoji ? `Reacted with ${react.emoji}` : 'Removed reaction';
-            } else {
-              body = `Sent WhatsApp ${msgType} from phone`;
+            if (msgType === 'unsupported' && extractedEcho.unsupportedDetail) {
+              recordWebhookDiagnostic({
+                method: 'POST',
+                statusCode: 200,
+                field: 'smb_message_echoes.unsupported',
+                phoneNumberId: targetPhoneNumberId || undefined,
+                signatureStatus: 'VALID',
+                summary: `Unsupported phone echo to ${normalizedTo}: ${extractedEcho.unsupportedDetail}`,
+              });
             }
 
             const mappedType = msgType === 'sticker' ? 'image' : msgType;
@@ -2380,6 +2608,149 @@ app.post('/api/hub/send', async (req: Request, res: Response) => {
     res.status(400).json({
       ok: false,
       error: err instanceof Error ? err.message : 'Hub WhatsApp send failed',
+    });
+  }
+});
+
+// Connected External App Outbound Log Endpoint:
+// If an external app (e.g. OMS / ERP) sends directly to Meta Graph API and wants its exact
+// message/template text to replace the status-only placeholder in VoxCloud, it can POST
+// { to, body, templateName, waMessageId, type, contactName } here with X-Hub-Secret.
+app.post('/api/hub/log-outbound', async (req: Request, res: Response) => {
+  try {
+    const headerSecret = String(req.headers['x-hub-secret'] || '').trim();
+    const authHeader = String(req.headers.authorization || '').trim();
+    const bearerSecret = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const connectedApp =
+      (headerSecret ? await findConnectedAppBySecret(headerSecret) : null) ||
+      (bearerSecret ? await findConnectedAppBySecret(bearerSecret) : null);
+
+    let senderId = '';
+    let senderName = '';
+    if (connectedApp) {
+      senderId = `app_${connectedApp.id}`;
+      senderName = `${connectedApp.name} (App)`;
+    } else if (bearerSecret) {
+      const verified = await verifyWorkspaceAuthToken(bearerSecret);
+      if (verified?.isAdmin) {
+        senderId = verified.uid;
+        senderName = verified.name || verified.email || 'Admin API';
+      }
+    }
+
+    if (!senderId) {
+      res.status(401).json({
+        ok: false,
+        error: 'Unauthorized. Pass X-Hub-Secret matching an active Webhook Hub app secret.',
+      });
+      return;
+    }
+
+    const payload = (req.body || {}) as {
+      to?: string;
+      body?: string;
+      templateName?: string;
+      templateVariables?: string[];
+      waMessageId?: string;
+      type?: Message['type'];
+      contactName?: string;
+      conversationId?: string;
+      mediaUrl?: string;
+      mediaName?: string;
+      senderName?: string;
+      status?: Message['status'];
+    };
+
+    if (!payload.to) {
+      res.status(400).json({ ok: false, error: 'Missing required field: to' });
+      return;
+    }
+
+    const resolvedType = (
+      ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'].includes(
+        String(payload.type || '')
+      )
+        ? payload.type
+        : payload.templateName
+        ? 'template'
+        : 'text'
+    ) as Message['type'];
+
+    const bodyText =
+      (payload.body && String(payload.body).trim()) ||
+      (payload.templateName
+        ? `Template: ${payload.templateName}${
+            Array.isArray(payload.templateVariables) && payload.templateVariables.length > 0
+              ? ` (${payload.templateVariables.join(', ')})`
+              : ''
+          }`
+        : '');
+
+    if (!bodyText) {
+      res.status(400).json({ ok: false, error: 'Missing required field: body or templateName' });
+      return;
+    }
+
+    const finalSenderName = payload.senderName?.trim() || senderName;
+    const saved = await recordOutboundMessageInWorkspace({
+      toPhone: payload.to,
+      contactName: payload.contactName,
+      conversationId: payload.conversationId,
+      type: resolvedType,
+      body: bodyText,
+      mediaUrl: payload.mediaUrl,
+      mediaName: payload.mediaName,
+      waMessageId: payload.waMessageId,
+      status: payload.status || 'sent',
+      senderId,
+      senderName: finalSenderName,
+    });
+
+    recordWebhookLiveEvent({
+      kind: 'outbound_message',
+      direction: 'outbound',
+      contactPhone: saved.conversation.contactPhone,
+      contactName: saved.conversation.contactName,
+      messageType: resolvedType,
+      body: bodyText,
+      source: finalSenderName,
+      waMessageId: payload.waMessageId,
+      status: saved.message.status || 'sent',
+      ...(payload.templateName ? { templateName: payload.templateName } : {}),
+      timestamp: saved.message.timestamp,
+    });
+
+    broadcastToAgents(
+      'webhook:bot_reply',
+      {
+        conversationId: saved.conversation.id,
+        contactId: saved.conversation.contactId,
+        assignedAgentId: saved.conversation.assignedAgentId,
+        assignedAgentName: saved.conversation.assignedAgentName,
+        assignedTeam: saved.conversation.assignedTeam,
+        toPhone: saved.conversation.contactPhone,
+        contactName: saved.conversation.contactName,
+        waMessageId: payload.waMessageId,
+        type: resolvedType,
+        body: bodyText,
+        mediaUrl: payload.mediaUrl,
+        mediaName: payload.mediaName,
+        senderName: finalSenderName,
+        timestamp: saved.message.timestamp,
+      },
+      { targetAgentUid: saved.conversation.assignedAgentId || null }
+    );
+    broadcastToAgents(
+      'workspace:refresh',
+      { reason: 'hub_app_log_outbound', conversationId: saved.conversation.id },
+      { notifyAllRefresh: true }
+    );
+
+    res.json({ ok: true, conversationId: saved.conversation.id, messageId: saved.message.id });
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Hub outbound log failed',
     });
   }
 });
@@ -4165,7 +4536,11 @@ app.get('/api/workspace/state', requireFirebaseAuth, async (req: Request, res: R
       uid: u.uid,
       isAdmin: u.isAdmin,
     });
-    res.json({ ok: true, isAdmin: u.isAdmin, ...state });
+    const connectedAppNames = (await listConnectedApps())
+      .filter((a) => a.active !== false)
+      .map((a) => a.name.trim())
+      .filter(Boolean);
+    res.json({ ok: true, isAdmin: u.isAdmin, connectedAppNames, ...state });
   } catch (err) {
     res.status(400).json({
       error: err instanceof Error ? err.message : 'Failed to load workspace state',

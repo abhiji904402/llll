@@ -1704,23 +1704,43 @@ export async function recordOutboundMessageInWorkspace(params: {
   const msgId = `msg_${(params.waMessageId || `out_${now}_${crypto.randomBytes(2).toString('hex')}`)
     .replace(/[^a-zA-Z0-9_-]/g, '')
     .slice(0, 80)}`;
+  const existingMsg =
+    sharedWorkspace.messages[msgId] ||
+    (params.waMessageId
+      ? Object.values(sharedWorkspace.messages).find((m) => m.waMessageId === params.waMessageId)
+      : undefined);
+
+  const statusRank: Record<string, number> = {
+    note: 0,
+    received: 1,
+    sent: 2,
+    delivered: 3,
+    read: 4,
+    failed: 5,
+  };
+  const resolvedStatus =
+    existingMsg && (statusRank[existingMsg.status] || 0) > (statusRank[params.status] || 0)
+      ? existingMsg.status
+      : params.status;
+
+  const finalMsgId = existingMsg?.id || msgId;
   const msg: Message = {
-    id: msgId,
+    id: finalMsgId,
     ownerId,
     memberIds: [ownerId],
     conversationId: conv.id,
     direction: params.direction || 'outbound',
     type: params.type,
     body: params.body.slice(0, 4000),
-    mediaUrl: params.mediaUrl,
-    mediaName: params.mediaName,
-    interactiveData: params.interactiveData,
-    waMessageId: params.waMessageId,
-    status: params.status,
-    errorMessage: params.errorMessage,
+    mediaUrl: params.mediaUrl || existingMsg?.mediaUrl,
+    mediaName: params.mediaName || existingMsg?.mediaName,
+    interactiveData: params.interactiveData || existingMsg?.interactiveData,
+    waMessageId: params.waMessageId || existingMsg?.waMessageId,
+    status: resolvedStatus,
+    errorMessage: params.errorMessage || existingMsg?.errorMessage,
     senderId: params.senderId,
     senderName: params.senderName.slice(0, 120),
-    timestamp: now,
+    timestamp: existingMsg?.timestamp || now,
     whatsappAccountId: activeWaId,
     ...(targetPhoneNumberId ? { phoneNumberId: targetPhoneNumberId } : {}),
   };
@@ -1773,6 +1793,7 @@ export async function updateMessageStatusInWorkspace(
     pricingCategory?: string;
     originType?: string;
     bizOpaqueData?: string;
+    connectedAppNames?: string[];
     whatsappAccountId?: string;
     phoneNumberId?: string;
   }
@@ -1793,10 +1814,35 @@ export async function updateMessageStatusInWorkspace(
   }
 
   // If this status webhook belongs to an outbound message or template sent from ANOTHER device,
-  // external app (e.g., OMS/ERP), or direct Meta Cloud API call, record it automatically so it
-  // shows up live inside the customer's chat thread!
+  // wait briefly (1.5s) first in case smb_message_echoes or /api/whatsapp/send is arriving in parallel
+  // with the exact message text — preventing premature placeholder bubbles.
   const recipientDigits = normalizePhoneDigits(meta?.recipientId || '');
   if (!recipientDigits) return null;
+
+  await new Promise((r) => setTimeout(r, 1500));
+  const lateTarget = Object.values(sharedWorkspace.messages).find(
+    (m) => m.waMessageId === waMessageId
+  );
+  if (lateTarget) {
+    const rank: Record<string, number> = {
+      note: 0,
+      received: 1,
+      sent: 2,
+      delivered: 3,
+      read: 4,
+      failed: 5,
+    };
+    if ((rank[status] || 0) >= (rank[lateTarget.status] || 0)) {
+      lateTarget.status = status;
+    }
+    if (errorMessage) lateTarget.errorMessage = errorMessage.slice(0, 500);
+    scheduleWorkspaceSave(status === 'failed' || status === 'read');
+    return {
+      created: false,
+      message: lateTarget,
+      conversation: sharedWorkspace.conversations[lateTarget.conversationId],
+    };
+  }
 
   const category = String(meta?.pricingCategory || meta?.originType || '').toLowerCase();
   const isTemplateCategory =
@@ -1806,12 +1852,16 @@ export async function updateMessageStatusInWorkspace(
     category === 'authentication_international';
 
   let customLabel = '';
+  let opaqueAppName = '';
   const rawOpaque = String(meta?.bizOpaqueData || '').trim();
   if (rawOpaque) {
     try {
       const parsed = JSON.parse(rawOpaque) as Record<string, unknown>;
       const tpl = String(parsed.template || parsed.templateName || '').trim();
       const text = String(parsed.body || parsed.text || parsed.message || '').trim();
+      opaqueAppName = String(
+        parsed.app || parsed.appName || parsed.source || parsed.senderName || ''
+      ).trim();
       if (tpl && text) customLabel = `Template (${tpl}): ${text}`;
       else if (tpl) customLabel = `Template sent: ${tpl}`;
       else if (text) customLabel = text;
@@ -1820,12 +1870,33 @@ export async function updateMessageStatusInWorkspace(
     }
   }
 
+  const activeNames = Array.isArray(meta?.connectedAppNames)
+    ? meta!.connectedAppNames.map((n) => String(n || '').trim()).filter(Boolean)
+    : [];
+  const resolvedAppLabel =
+    opaqueAppName ||
+    (activeNames.length === 1
+      ? activeNames[0]
+      : activeNames.length > 1
+      ? activeNames.join(' / ')
+      : '');
+
   const categoryBadge = category
     ? category.charAt(0).toUpperCase() + category.slice(1).replace(/_/g, ' ')
     : '';
-  const fallbackBody = isTemplateCategory
-    ? `Template message (${categoryBadge}) sent from connected app / device`
-    : 'Message sent from connected app / device';
+  const fallbackBody = resolvedAppLabel
+    ? isTemplateCategory
+      ? `Template sent by ${resolvedAppLabel}${categoryBadge ? ` (${categoryBadge})` : ''} — Meta status webhook does not include message text`
+      : `Message sent by ${resolvedAppLabel} — Meta status webhook does not include message text`
+    : isTemplateCategory
+    ? `External API Template (${categoryBadge}) — Meta status webhook does not include message text`
+    : 'External API Message — Meta status webhook does not include message text';
+
+  const senderName = resolvedAppLabel
+    ? `${resolvedAppLabel} (Connected App)`
+    : isTemplateCategory
+    ? 'External App / Template'
+    : 'External App / Device';
 
   const saved = await recordOutboundMessageInWorkspace({
     toPhone: `+${recipientDigits}`,
@@ -1834,8 +1905,8 @@ export async function updateMessageStatusInWorkspace(
     waMessageId,
     status,
     errorMessage,
-    senderId: 'external_device',
-    senderName: isTemplateCategory ? 'External App / Template' : 'External App / Device',
+    senderId: customLabel ? 'external_app' : 'external_device',
+    senderName,
     whatsappAccountId: meta?.whatsappAccountId,
     phoneNumberId: meta?.phoneNumberId,
   });
