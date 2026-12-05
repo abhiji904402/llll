@@ -25,6 +25,7 @@ import {
   Power,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { subscribeRtdbMeetingsPulse } from '../lib/realtimeDb';
 import type {
   AgentProfile,
   MeetingChatMessage,
@@ -296,6 +297,17 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
 
   useEffect(() => {
     void fetchMeetings(false);
+    let pulseDebounce: number | null = null;
+    const unsubPulse = subscribeRtdbMeetingsPulse(() => {
+      if (pulseDebounce !== null) window.clearTimeout(pulseDebounce);
+      pulseDebounce = window.setTimeout(() => {
+        void fetchMeetings(true);
+      }, 120);
+    });
+    return () => {
+      unsubPulse();
+      if (pulseDebounce !== null) window.clearTimeout(pulseDebounce);
+    };
   }, [fetchMeetings]);
 
   const refreshVideoDevices = useCallback(async (): Promise<void> => {

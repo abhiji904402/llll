@@ -404,3 +404,58 @@ export async function acknowledgeRtdbCallSignal(itemId: string): Promise<void> {
     // Ignore cleanup errors
   }
 }
+
+export function subscribeRtdbWebhookHubPulse(onPulse: (updatedAt: number) => void): () => void {
+  const pulseRef = ref(rtdb, 'voxcloud/webhookHub/updatedAt');
+  const unsub = onValue(
+    pulseRef,
+    (snap) => {
+      const val = snap.val();
+      const updatedAt = typeof val === 'number' ? val : Number((val as { updatedAt?: number } | null)?.updatedAt || 0);
+      if (updatedAt > 0) {
+        onPulse(updatedAt);
+      }
+    },
+    () => {
+      // Ignore optional RTDB errors
+    }
+  );
+  return () => unsub();
+}
+
+export function subscribeRtdbMeetingsPulse(onPulse: (updatedAt: number) => void): () => void {
+  const pulseRef = ref(rtdb, 'voxcloud/meetingsPulse');
+  const unsub = onValue(
+    pulseRef,
+    (snap) => {
+      const val = snap.val();
+      const updatedAt = typeof val === 'number' ? val : Number((val as { updatedAt?: number } | null)?.updatedAt || 0);
+      if (updatedAt > 0) {
+        onPulse(updatedAt);
+      }
+    },
+    () => {
+      // Ignore optional RTDB errors
+    }
+  );
+  return () => unsub();
+}
+
+export function subscribeRtdbEmployeesPulse(onPulse: (updatedAt: number) => void): () => void {
+  const pulseRef = ref(rtdb, 'voxcloud/serverPrivate/employeesPulse');
+  const unsub = onValue(
+    pulseRef,
+    (snap) => {
+      const val = snap.val();
+      const updatedAt = typeof val === 'number' ? val : Number((val as { updatedAt?: number } | null)?.updatedAt || 0);
+      if (updatedAt > 0) {
+        onPulse(updatedAt);
+      }
+    },
+    () => {
+      // Ignore optional RTDB errors
+    }
+  );
+  return () => unsub();
+}
+

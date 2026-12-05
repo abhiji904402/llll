@@ -51,6 +51,7 @@ import {
   subscribeRtdbWorkspace,
   acknowledgeRtdbCallSignal,
   subscribeRtdbCallSignals,
+  subscribeRtdbEmployeesPulse,
   subscribeRtdbWorkspacePulse,
   type RtdbPresenceRecord,
   type RtdbSyncState,
@@ -325,13 +326,41 @@ function mergeClientTombstoneMap(
   return out;
 }
 
+function extractClientTimestampMs(val: unknown): number {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const parsed = Date.parse(val);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  if (val && typeof val === 'object') {
+    const obj = val as { toMillis?: () => number; seconds?: number; _seconds?: number };
+    if (typeof obj.toMillis === 'function') {
+      try {
+        return obj.toMillis();
+      } catch {
+        return 0;
+      }
+    }
+    if (typeof obj.seconds === 'number') return obj.seconds * 1000;
+    if (typeof obj._seconds === 'number') return obj._seconds * 1000;
+  }
+  return 0;
+}
+
 function isContactTombstoned(contact: Contact, ts: ClientTombstones): boolean {
   const digits = normalizePhoneDigitsClient(contact.phone);
   const deletedAt = Math.max(
     ts.contactIds[contact.id] || 0,
     digits ? ts.contactPhones[digits] || 0 : 0
   );
-  return deletedAt > 0;
+  if (deletedAt <= 0) return false;
+  const updatedAt = Math.max(
+    extractClientTimestampMs(contact.updatedAt),
+    extractClientTimestampMs(contact.createdAt)
+  );
+  // If contact was updated or recreated after deletion, never hide it
+  if (updatedAt > deletedAt + 2000) return false;
+  return true;
 }
 
 function isConversationTombstoned(conv: Conversation, ts: ClientTombstones): boolean {
@@ -340,7 +369,11 @@ function isConversationTombstoned(conv: Conversation, ts: ClientTombstones): boo
     ts.conversationIds[conv.id] || 0,
     digits ? ts.conversationPhones[digits] || 0 : 0
   );
-  return deletedAt > 0;
+  if (deletedAt <= 0) return false;
+  const lastActivity = Math.max(conv.lastMessageAt || 0, conv.lastInboundAt || 0);
+  // If a newer message arrived after deletion, NEVER hide this conversation
+  if (lastActivity > deletedAt + 2000) return false;
+  return true;
 }
 
 function isMessageTombstoned(msg: Message, canonicalConvId: string, ts: ClientTombstones): boolean {
@@ -352,7 +385,10 @@ function isMessageTombstoned(msg: Message, canonicalConvId: string, ts: ClientTo
     ts.conversationIds[canonicalConvId] || 0,
     phoneDeletedAt
   );
-  return deletedAt > 0;
+  if (deletedAt <= 0) return false;
+  const msgTs = Number(msg.timestamp || 0);
+  if (msgTs > deletedAt + 2000) return false;
+  return true;
 }
 
 function normalizeTeam(raw: unknown): 'Sales' | 'Support' | 'General' | undefined {
@@ -415,30 +451,8 @@ export default function App() {
     activeWhatsAppAccountIdRef.current = (activeWhatsAppAccountId || '').trim();
   }, [activeWhatsAppAccountId]);
 
-  const doesEventMatchActivePhone = useCallback((payload: Record<string, unknown>): boolean => {
-    const incomingPhoneId =
-      typeof payload.phoneNumberId === 'string' ? payload.phoneNumberId.trim() : '';
-    const activePhoneId = activePhoneNumberIdRef.current.trim();
-    if (
-      incomingPhoneId &&
-      activePhoneId &&
-      incomingPhoneId !== 'SIM_PHONE_ID' &&
-      incomingPhoneId !== activePhoneId
-    ) {
-      return false;
-    }
-    const incomingAccountId =
-      typeof payload.whatsappAccountId === 'string' ? payload.whatsappAccountId.trim() : '';
-    const activeAccountId = activeWhatsAppAccountIdRef.current.trim();
-    if (
-      !incomingPhoneId &&
-      incomingAccountId &&
-      incomingAccountId !== 'default' &&
-      activeAccountId &&
-      incomingAccountId !== activeAccountId
-    ) {
-      return false;
-    }
+  const doesEventMatchActivePhone = useCallback((_payload: Record<string, unknown>): boolean => {
+    // Show every single incoming WhatsApp chat, message, and event in real-time without hiding any number
     return true;
   }, []);
 
@@ -467,6 +481,10 @@ export default function App() {
   const [rtdbSyncState, setRtdbSyncState] = useState<RtdbSyncState>('connecting');
   const [rtdbSyncError, setRtdbSyncError] = useState<string>('');
   const [rtdbPresenceMap, setRtdbPresenceMap] = useState<Record<string, RtdbPresenceRecord>>({});
+  const [rtdbContacts, setRtdbContacts] = useState<Contact[]>([]);
+  const [rtdbConversations, setRtdbConversations] = useState<Conversation[]>([]);
+  const [rtdbMessages, setRtdbMessages] = useState<Message[]>([]);
+  const [rtdbCallLogs, setRtdbCallLogs] = useState<CallLog[]>([]);
 
   // Shared RBAC Workspace & Team Management State (Express backend)
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
@@ -799,26 +817,18 @@ export default function App() {
   }, [activeWhatsAppAccountId, whatsappAccounts]);
 
   const doesRecordMatchActiveAccount = useCallback(
-    (rec: { phoneNumberId?: string; whatsappAccountId?: string }): boolean => {
-      const recPhoneId = (rec.phoneNumberId || '').trim();
-      const recWaId = (rec.whatsappAccountId || '').trim();
-      if (recPhoneId) {
-        if (!activePhoneNumberId) return recPhoneId === 'SIM_PHONE_ID';
-        return recPhoneId === activePhoneNumberId;
-      }
-      if (recWaId && recWaId !== 'default') {
-        if (!activeWhatsAppAccountId) return false;
-        return recWaId === activeWhatsAppAccountId;
-      }
-      return isPrimaryWhatsAppAccount;
+    (_rec: { phoneNumberId?: string; whatsappAccountId?: string }): boolean => {
+      // Never hide any chat, contact, message, or call log across phone numbers or restarts
+      return true;
     },
-    [activePhoneNumberId, activeWhatsAppAccountId, isPrimaryWhatsAppAccount]
+    []
   );
 
   const mergedContacts = useMemo(() => {
     const map = new Map<string, Contact>();
     const phoneToId = new Map<string, string>();
     const upsertContact = (c: Contact) => {
+      if (!c?.id) return;
       if (isContactTombstoned(c, effectiveTombstones)) return;
       const digits = normalizePhoneDigitsClient(c.phone);
       const existingId = map.has(c.id) ? c.id : digits ? phoneToId.get(digits) : undefined;
@@ -844,14 +854,12 @@ export default function App() {
     };
 
     if (user) {
-      for (const c of contacts) {
-        if (!doesRecordMatchActiveAccount(c)) continue;
-        upsertContact(c);
-      }
+      for (const c of contacts) upsertContact(c);
+      for (const rc of rtdbContacts) upsertContact(rc);
     }
     for (const sc of serverContacts) upsertContact(sc);
     return Array.from(map.values());
-  }, [user, contacts, serverContacts, effectiveTombstones, doesRecordMatchActiveAccount]);
+  }, [user, contacts, rtdbContacts, serverContacts, effectiveTombstones]);
 
   const mergedConversationBundle = useMemo(() => {
     const aliasMap = new Map<string, string>();
@@ -859,6 +867,7 @@ export default function App() {
     const phoneToCanonicalId = new Map<string, string>();
 
     const upsertConv = (conv: Conversation) => {
+      if (!conv?.id) return;
       if (isConversationTombstoned(conv, effectiveTombstones)) return;
       const digits = normalizePhoneDigitsClient(conv.contactPhone);
       const canonicalId = map.has(conv.id)
@@ -900,21 +909,67 @@ export default function App() {
     };
 
     if (user) {
-      for (const c of conversations) {
-        if (!doesRecordMatchActiveAccount(c)) continue;
-        upsertConv(c);
-      }
+      for (const c of conversations) upsertConv(c);
+      for (const rc of rtdbConversations) upsertConv(rc);
     }
     for (const sc of serverConversations) upsertConv(sc);
 
-    return { conversations: Array.from(map.values()), aliasMap, validIds: new Set(map.keys()) };
-  }, [user, conversations, serverConversations, effectiveTombstones, doesRecordMatchActiveAccount]);
+    // Ensure any message whose conversationId doesn't have a conversation doc yet still creates a visible chat
+    const allRawMessages = [...(user ? messages : []), ...(user ? rtdbMessages : []), ...serverMessages];
+    for (const m of allRawMessages) {
+      if (!m?.conversationId) continue;
+      if (map.has(m.conversationId) || aliasMap.has(m.conversationId)) continue;
+      const digitsMatch = m.conversationId.match(/(\d{7,16})/);
+      const digits = digitsMatch ? normalizePhoneDigitsClient(digitsMatch[1]) : '';
+      if (digits && phoneToCanonicalId.has(digits)) {
+        aliasMap.set(m.conversationId, phoneToCanonicalId.get(digits)!);
+        continue;
+      }
+      if (isMessageTombstoned(m, m.conversationId, effectiveTombstones)) continue;
+      const formattedPhone = digits ? `+${digits}` : m.conversationId;
+      const matchedContact = digits
+        ? mergedContacts.find((ct) => normalizePhoneDigitsClient(ct.phone) === digits)
+        : undefined;
+      upsertConv({
+        id: m.conversationId,
+        ownerId: m.ownerId || user?.uid || employeeUser?.uid || 'workspace_admin',
+        memberIds: Array.isArray(m.memberIds) && m.memberIds.length > 0 ? m.memberIds : ['workspace_admin'],
+        contactId: matchedContact?.id || (digits ? `ct_${digits}` : m.senderId || m.conversationId),
+        contactPhone: matchedContact?.phone || formattedPhone,
+        contactName: matchedContact?.name || m.senderName || formattedPhone,
+        assignedTeam: 'General',
+        status: 'open',
+        unreadCount: m.direction === 'inbound' ? 1 : 0,
+        lastMessagePreview: (m.body || '').slice(0, 480),
+        lastMessageAt: m.timestamp || Date.now(),
+        lastInboundAt: m.direction === 'inbound' ? m.timestamp || Date.now() : 0,
+      });
+    }
+
+    return {
+      conversations: Array.from(map.values()),
+      aliasMap,
+      phoneToCanonicalId,
+      validIds: new Set(map.keys()),
+    };
+  }, [
+    user,
+    employeeUser?.uid,
+    conversations,
+    rtdbConversations,
+    serverConversations,
+    messages,
+    rtdbMessages,
+    serverMessages,
+    mergedContacts,
+    effectiveTombstones,
+  ]);
 
   const mergedConversations = mergedConversationBundle.conversations;
 
   const mergedMessages = useMemo(() => {
     const aliasMap = mergedConversationBundle.aliasMap;
-    const validConvIds = mergedConversationBundle.validIds;
+    const phoneToCanonicalId = mergedConversationBundle.phoneToCanonicalId;
 
     const map = new Map<string, Message>();
     const waIdToKey = new Map<string, string>();
@@ -927,25 +982,22 @@ export default function App() {
       failed: 5,
     };
 
-    if (user) {
-      for (const m of messages) {
-        const canonicalConvId = aliasMap.get(m.conversationId) || m.conversationId;
-        if (m.phoneNumberId || m.whatsappAccountId) {
-          if (!doesRecordMatchActiveAccount(m)) continue;
-        } else if (!isPrimaryWhatsAppAccount && !validConvIds.has(canonicalConvId)) {
-          continue;
-        }
-        if (isMessageTombstoned(m, canonicalConvId, effectiveTombstones)) continue;
-        const normalized = canonicalConvId !== m.conversationId ? { ...m, conversationId: canonicalConvId } : m;
-        map.set(normalized.id, normalized);
-        if (normalized.waMessageId) waIdToKey.set(normalized.waMessageId, normalized.id);
+    const resolveCanonicalConvId = (rawConvId: string): string => {
+      if (aliasMap.has(rawConvId)) return aliasMap.get(rawConvId)!;
+      const digitsMatch = rawConvId.match(/(\d{7,16})/);
+      if (digitsMatch) {
+        const digits = normalizePhoneDigitsClient(digitsMatch[1]);
+        const mapped = phoneToCanonicalId.get(digits);
+        if (mapped) return mapped;
       }
-    }
+      return rawConvId;
+    };
 
-    for (const sm of serverMessages) {
-      const canonicalConvId = aliasMap.get(sm.conversationId) || sm.conversationId;
-      if (isMessageTombstoned(sm, canonicalConvId, effectiveTombstones)) continue;
-      const normalized = canonicalConvId !== sm.conversationId ? { ...sm, conversationId: canonicalConvId } : sm;
+    const upsertMessage = (m: Message) => {
+      if (!m?.id || !m.conversationId) return;
+      const canonicalConvId = resolveCanonicalConvId(m.conversationId);
+      if (isMessageTombstoned(m, canonicalConvId, effectiveTombstones)) return;
+      const normalized = canonicalConvId !== m.conversationId ? { ...m, conversationId: canonicalConvId } : m;
       const existingKey = map.has(normalized.id)
         ? normalized.id
         : normalized.waMessageId
@@ -961,39 +1013,46 @@ export default function App() {
             errorMessage: normalized.errorMessage || existing.errorMessage,
           });
         }
-        continue;
+        return;
       }
 
       map.set(normalized.id, normalized);
       if (normalized.waMessageId) waIdToKey.set(normalized.waMessageId, normalized.id);
+    };
+
+    if (user) {
+      for (const m of messages) upsertMessage(m);
+      for (const rm of rtdbMessages) upsertMessage(rm);
     }
+    for (const sm of serverMessages) upsertMessage(sm);
 
     return Array.from(map.values());
   }, [
     user,
     messages,
+    rtdbMessages,
     serverMessages,
     mergedConversationBundle.aliasMap,
-    mergedConversationBundle.validIds,
+    mergedConversationBundle.phoneToCanonicalId,
     effectiveTombstones,
-    doesRecordMatchActiveAccount,
-    isPrimaryWhatsAppAccount,
   ]);
 
   const mergedCallLogs = useMemo(() => {
     if (!user && employeeUser) return serverCallLogs;
     const map = new Map<string, CallLog>();
     for (const cl of callLogs) {
-      if (!doesRecordMatchActiveAccount(cl)) continue;
-      map.set(cl.id, cl);
+      if (cl?.id) map.set(cl.id, cl);
+    }
+    for (const rcl of rtdbCallLogs) {
+      if (rcl?.id && !map.has(rcl.id)) map.set(rcl.id, rcl);
     }
     for (const scl of serverCallLogs) {
-      if (!map.has(scl.id)) {
+      if (scl?.id && !map.has(scl.id)) {
         map.set(scl.id, scl);
       }
     }
     return Array.from(map.values());
-  }, [user, employeeUser, callLogs, serverCallLogs, doesRecordMatchActiveAccount]);
+  }, [user, employeeUser, callLogs, rtdbCallLogs, serverCallLogs]);
 
   const mergedTemplates = useMemo(() => {
     if (!user && employeeUser) return serverTemplates;
@@ -1091,11 +1150,15 @@ export default function App() {
 
     const unsubs: Array<() => void> = [];
 
+    const isBootstrappedGoogleAdmin = isAllowedAdminEmail(user.email);
     const bindCollection = <T,>(
       colName: string,
       setter: React.Dispatch<React.SetStateAction<T[]>>
     ) => {
-      const q = query(collection(db, colName), where('memberIds', 'array-contains', uid));
+      // Bootstrapped admin reads the full collection so no chat/contact/message is hidden by mismatched memberIds
+      const q = isBootstrappedGoogleAdmin
+        ? query(collection(db, colName))
+        : query(collection(db, colName), where('memberIds', 'array-contains', uid));
       const unsub = onSnapshot(
         q,
         (snap) => {
@@ -1895,6 +1958,18 @@ export default function App() {
           ...(mediaUrl ? { mediaUrl } : {}),
           ...(mediaName ? { mediaName } : {}),
           ...(waMessageId ? { waMessageId } : {}),
+          ...(payload.replyToBody || payload.selectedOptionTitle || payload.selectedOptionId
+            ? {
+                interactiveData: {
+                  kind: 'button' as const,
+                  ...(payload.selectedOptionId ? { selectedOptionId: String(payload.selectedOptionId) } : {}),
+                  ...(payload.selectedOptionTitle ? { selectedOptionTitle: String(payload.selectedOptionTitle) } : {}),
+                  ...(payload.replyToMessageId ? { replyToMessageId: String(payload.replyToMessageId) } : {}),
+                  ...(payload.replyToBody ? { replyToBody: String(payload.replyToBody).slice(0, 300) } : {}),
+                  ...(payload.replyToSender ? { replyToSender: String(payload.replyToSender).slice(0, 100) } : {}),
+                },
+              }
+            : {}),
           status: 'received',
           senderId: immediateContactId.slice(0, 128),
           senderName: contactName,
@@ -1964,6 +2039,7 @@ export default function App() {
                   body,
                   ...(mediaUrl ? { mediaUrl } : {}),
                   ...(mediaName ? { mediaName } : {}),
+                  ...(newInboundMsg.interactiveData ? { interactiveData: newInboundMsg.interactiveData } : {}),
                   ...(waMessageId ? { waMessageId } : {}),
                   status: 'received',
                   senderId: (conv.contactId || immediateContactId || 'customer').slice(0, 128),
@@ -2495,12 +2571,7 @@ export default function App() {
                 const phone = String(payload.fromPhone || payload.toPhone || '');
                 const digits = normalizePhoneDigitsClient(phone);
                 const assignedId = typeof payload.assignedAgentId === 'string' ? payload.assignedAgentId : '';
-                const belongsToEmployee =
-                  assignedId === employeeUser.uid ||
-                  conversationsRef.current.some(
-                    (c) => (convId && c.id === convId) || (digits && normalizePhoneDigitsClient(c.contactPhone) === digits)
-                  );
-                if (belongsToEmployee && convId) {
+                if (convId) {
                   const rawWaId = typeof payload.waMessageId === 'string' ? payload.waMessageId : '';
                   const ts = Number(payload.timestamp || Date.now());
                   const msgId = safeId('msg', rawWaId || `${packet.event}_${ts}`);
@@ -2660,8 +2731,32 @@ export default function App() {
     const unsubWorkspace = subscribeRtdbWorkspace(
       workspaceRtdbKey,
       (snapshot) => {
-        if (snapshot.presence) {
+        if (snapshot.presence && typeof snapshot.presence === 'object') {
           setRtdbPresenceMap(snapshot.presence);
+        } else {
+          setRtdbPresenceMap({});
+        }
+        if (snapshot.contacts && typeof snapshot.contacts === 'object') {
+          setRtdbContacts(Object.values(snapshot.contacts).filter((c): c is Contact => Boolean(c?.id)));
+        } else {
+          setRtdbContacts([]);
+        }
+        if (snapshot.conversations && typeof snapshot.conversations === 'object') {
+          setRtdbConversations(
+            Object.values(snapshot.conversations).filter((c): c is Conversation => Boolean(c?.id))
+          );
+        } else {
+          setRtdbConversations([]);
+        }
+        if (snapshot.messages && typeof snapshot.messages === 'object') {
+          setRtdbMessages(Object.values(snapshot.messages).filter((m): m is Message => Boolean(m?.id)));
+        } else {
+          setRtdbMessages([]);
+        }
+        if (snapshot.call_logs && typeof snapshot.call_logs === 'object') {
+          setRtdbCallLogs(Object.values(snapshot.call_logs).filter((cl): cl is CallLog => Boolean(cl?.id)));
+        } else {
+          setRtdbCallLogs([]);
         }
       },
       handleRtdbSyncState
@@ -2787,6 +2882,17 @@ export default function App() {
       }
     });
 
+    let lastEmployeesPulseTs = 0;
+    const unsubEmployeesPulse = subscribeRtdbEmployeesPulse((remoteEmpUpdatedAt) => {
+      if (remoteEmpUpdatedAt > lastEmployeesPulseTs) {
+        lastEmployeesPulseTs = remoteEmpUpdatedAt;
+        if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+        debounceTimer = window.setTimeout(() => {
+          void refreshTeamData(true);
+        }, 120);
+      }
+    });
+
     const fallbackInterval = window.setInterval(() => {
       if (document.visibilityState !== 'visible' || pulsePollInFlightRef.current) return;
       pulsePollInFlightRef.current = true;
@@ -2806,6 +2912,7 @@ export default function App() {
 
     return () => {
       unsubPulse();
+      unsubEmployeesPulse();
       if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       window.clearInterval(fallbackInterval);
     };
@@ -2818,13 +2925,53 @@ export default function App() {
     }
 
     const timer = window.setTimeout(() => {
-      const sortedMessages = [...messages].sort((a, b) => b.timestamp - a.timestamp);
+      const activeTs = tombstonesRef.current;
+
+      const contactMap = new Map<string, Contact>();
+      for (const c of [...serverContacts, ...contacts]) {
+        if (!c?.id || isContactTombstoned(c, activeTs)) continue;
+        contactMap.set(c.id, c);
+      }
+      const liveContacts = Array.from(contactMap.values());
+
+      const convMap = new Map<string, Conversation>();
+      for (const c of [...serverConversations, ...conversations]) {
+        if (!c?.id || isConversationTombstoned(c, activeTs)) continue;
+        const prev = convMap.get(c.id);
+        if (!prev || (c.lastMessageAt || 0) >= (prev.lastMessageAt || 0)) {
+          convMap.set(c.id, c);
+        }
+      }
+      const liveConversations = Array.from(convMap.values());
+
+      const msgMap = new Map<string, Message>();
+      for (const m of [...serverMessages, ...messages]) {
+        if (!m?.id || isMessageTombstoned(m, m.conversationId, activeTs)) continue;
+        msgMap.set(m.id, m);
+      }
+      const liveMessages = Array.from(msgMap.values()).sort((a, b) => b.timestamp - a.timestamp);
+
+      const callLogMap = new Map<string, CallLog>();
+      for (const cl of [...serverCallLogs, ...callLogs]) {
+        if (!cl?.id) continue;
+        callLogMap.set(cl.id, cl);
+      }
+      const liveCallLogs = Array.from(callLogMap.values());
+
       const tasks: Array<Promise<{ ok: boolean; error?: string }>> = [
         mirrorCollectionToRtdb(workspaceRtdbKey, 'agents', agents, (a) => a.uid),
-        mirrorCollectionToRtdb(workspaceRtdbKey, 'contacts', contacts, (c) => c.id),
-        mirrorCollectionToRtdb(workspaceRtdbKey, 'conversations', conversations, (c) => c.id),
-        mirrorCollectionToRtdb(workspaceRtdbKey, 'messages', sortedMessages, (m) => m.id, 500),
-        mirrorCollectionToRtdb(workspaceRtdbKey, 'call_logs', callLogs, (c) => c.id),
+        ...(liveContacts.length > 0 || serverStateHydrated
+          ? [mirrorCollectionToRtdb(workspaceRtdbKey, 'contacts', liveContacts, (c) => c.id, 1000)]
+          : []),
+        ...(liveConversations.length > 0 || serverStateHydrated
+          ? [mirrorCollectionToRtdb(workspaceRtdbKey, 'conversations', liveConversations, (c) => c.id, 1000)]
+          : []),
+        ...(liveMessages.length > 0 || serverStateHydrated
+          ? [mirrorCollectionToRtdb(workspaceRtdbKey, 'messages', liveMessages, (m) => m.id, 2500)]
+          : []),
+        ...(liveCallLogs.length > 0 || serverStateHydrated
+          ? [mirrorCollectionToRtdb(workspaceRtdbKey, 'call_logs', liveCallLogs, (c) => c.id, 500)]
+          : []),
         mirrorCollectionToRtdb(workspaceRtdbKey, 'templates', templates, (t) => t.id),
         mirrorCollectionToRtdb(workspaceRtdbKey, 'campaigns', campaigns, (c) => c.id),
         mirrorCollectionToRtdb(workspaceRtdbKey, 'flows', flows, (f) => f.id),
@@ -2852,11 +2999,16 @@ export default function App() {
     bootstrapping,
     workspaceRtdbKey,
     rtdbSyncState,
+    serverStateHydrated,
     agents,
     contacts,
+    serverContacts,
     conversations,
+    serverConversations,
     messages,
+    serverMessages,
     callLogs,
+    serverCallLogs,
     templates,
     campaigns,
     flows,
@@ -3102,10 +3254,13 @@ export default function App() {
 
     setConversations((prev) => prev.filter(keepConv));
     setServerConversations((prev) => prev.filter(keepConv));
+    setRtdbConversations((prev) => prev.filter(keepConv));
     setMessages((prev) => prev.filter(keepMsg));
     setServerMessages((prev) => prev.filter(keepMsg));
+    setRtdbMessages((prev) => prev.filter(keepMsg));
     setContacts((prev) => prev.filter(keepContact));
     setServerContacts((prev) => prev.filter(keepContact));
+    setRtdbContacts((prev) => prev.filter(keepContact));
 
     if (selectedConversationId && fsConvIdSet.has(selectedConversationId)) {
       setSelectedConversationId(null);
@@ -4348,6 +4503,7 @@ export default function App() {
       !fsContactIdSet.has(c.id) && (!digits || normalizePhoneDigitsClient(c.phone) !== digits);
     setContacts((prev) => prev.filter(keepContact));
     setServerContacts((prev) => prev.filter(keepContact));
+    setRtdbContacts((prev) => prev.filter(keepContact));
 
     try {
       const qs = new URLSearchParams();

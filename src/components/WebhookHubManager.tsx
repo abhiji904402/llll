@@ -13,10 +13,16 @@ import {
   Activity,
   Layers,
   ArrowRightLeft,
+  MessageSquare,
+  Send,
+  CornerDownRight,
+  CheckCheck,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { subscribeRtdbWebhookHubPulse, subscribeRtdbWorkspacePulse } from '../lib/realtimeDb';
 
 type HubEventFilter = 'all' | 'messages' | 'statuses' | 'media' | 'calls';
+type LiveFeedTab = 'all' | 'responses' | 'outbound' | 'statuses';
 
 interface ConnectedApp {
   id: string;
@@ -41,10 +47,35 @@ interface WebhookDispatchLog {
   webhookUrl: string;
   eventType: string;
   phoneNumberId?: string;
+  contactPhone?: string;
+  contactName?: string;
+  preview?: string;
   statusCode: number;
   ok: boolean;
   durationMs: number;
   error?: string;
+  timestamp: number;
+}
+
+interface WebhookLiveEvent {
+  id: string;
+  kind: 'customer_response' | 'outbound_message' | 'status_update';
+  direction: 'inbound' | 'outbound' | 'status';
+  contactPhone: string;
+  contactName: string;
+  messageType: string;
+  body: string;
+  source: string;
+  waMessageId?: string;
+  status?: string;
+  errorMessage?: string;
+  replyToMessageId?: string;
+  replyToBody?: string;
+  replyToSender?: string;
+  buttonTitle?: string;
+  buttonPayload?: string;
+  templateName?: string;
+  phoneNumberId?: string;
   timestamp: number;
 }
 
@@ -55,6 +86,8 @@ interface WebhookHubManagerProps {
 export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
   const [apps, setApps] = useState<ConnectedApp[]>([]);
   const [logs, setLogs] = useState<WebhookDispatchLog[]>([]);
+  const [liveEvents, setLiveEvents] = useState<WebhookLiveEvent[]>([]);
+  const [liveFeedTab, setLiveFeedTab] = useState<LiveFeedTab>('all');
   const [loading, setLoading] = useState(true);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -69,14 +102,17 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
 
   const webhookEndpointUrl = `${window.location.origin}/webhook`;
 
-  const loadHubData = useCallback(async () => {
+  const loadHubData = useCallback(async (fresh = false) => {
     try {
-      const [appsRes, logsRes] = await Promise.all([
-        apiFetch<{ ok: boolean; apps: ConnectedApp[] }>('/api/hub/apps'),
-        apiFetch<{ ok: boolean; logs: WebhookDispatchLog[] }>('/api/hub/logs'),
+      const suffix = fresh ? '?fresh=1' : '';
+      const [appsRes, logsRes, eventsRes] = await Promise.all([
+        apiFetch<{ ok: boolean; apps: ConnectedApp[] }>(`/api/hub/apps${suffix}`),
+        apiFetch<{ ok: boolean; logs: WebhookDispatchLog[] }>(`/api/hub/logs${suffix}`),
+        apiFetch<{ ok: boolean; events: WebhookLiveEvent[] }>(`/api/hub/events${suffix}`),
       ]);
       if (appsRes.ok) setApps(appsRes.apps || []);
       if (logsRes.ok) setLogs(logsRes.logs || []);
+      if (eventsRes.ok) setLiveEvents(eventsRes.events || []);
     } catch (err) {
       console.error('Failed to load webhook hub data:', err);
     } finally {
@@ -85,11 +121,27 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
   }, []);
 
   useEffect(() => {
-    void loadHubData();
+    void loadHubData(true);
+    let pulseDebounce: number | null = null;
+    const scheduleRefresh = () => {
+      if (pulseDebounce !== null) window.clearTimeout(pulseDebounce);
+      pulseDebounce = window.setTimeout(() => {
+        void loadHubData(true);
+      }, 100);
+    };
+    const unsubHubPulse = subscribeRtdbWebhookHubPulse(scheduleRefresh);
+    const unsubWorkspacePulse = subscribeRtdbWorkspacePulse(scheduleRefresh);
     const interval = window.setInterval(() => {
-      void loadHubData();
+      if (document.visibilityState === 'visible') {
+        void loadHubData(true);
+      }
     }, 5000);
-    return () => window.clearInterval(interval);
+    return () => {
+      unsubHubPulse();
+      unsubWorkspacePulse();
+      if (pulseDebounce !== null) window.clearTimeout(pulseDebounce);
+      window.clearInterval(interval);
+    };
   }, [loadHubData]);
 
   const handleOpenAddModal = () => {
@@ -119,7 +171,7 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
 
     try {
       if (editingApp) {
-        const res = await apiFetch<{ ok: boolean; app: ConnectedApp }>(
+        const res = await apiFetch<{ ok: boolean; app: ConnectedApp; persistedToRtdb?: boolean }>(
           `/api/hub/apps/${editingApp.id}`,
           {
             method: 'PUT',
@@ -132,10 +184,17 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
           }
         );
         if (res.ok) {
-          showToast(`Updated connected app "${res.app.name}".`, 'success');
+          if (res.persistedToRtdb === false) {
+            showToast(
+              `Updated "${res.app.name}" locally, but Realtime Database sync failed. Check RTDB rules.`,
+              'error'
+            );
+          } else {
+            showToast(`Updated connected app "${res.app.name}" and synced to Realtime Database.`, 'success');
+          }
         }
       } else {
-        const res = await apiFetch<{ ok: boolean; app: ConnectedApp }>('/api/hub/apps', {
+        const res = await apiFetch<{ ok: boolean; app: ConnectedApp; persistedToRtdb?: boolean }>('/api/hub/apps', {
           method: 'POST',
           body: JSON.stringify({
             name: appName.trim(),
@@ -146,11 +205,18 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
           }),
         });
         if (res.ok) {
-          showToast(`Connected app "${res.app.name}" registered successfully.`, 'success');
+          if (res.persistedToRtdb === false) {
+            showToast(
+              `Connected "${res.app.name}" locally, but Realtime Database sync failed. Check RTDB rules.`,
+              'error'
+            );
+          } else {
+            showToast(`Connected app "${res.app.name}" saved to Realtime Database.`, 'success');
+          }
         }
       }
       setModalOpen(false);
-      void loadHubData();
+      void loadHubData(true);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to save connected app', 'error');
     }
@@ -161,7 +227,7 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
       await apiFetch(`/api/hub/apps/${id}`, { method: 'DELETE' });
       setConfirmDeleteId(null);
       showToast('Connected app removed.', 'success');
-      void loadHubData();
+      void loadHubData(true);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to remove app', 'error');
     }
@@ -173,7 +239,7 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
         method: 'PUT',
         body: JSON.stringify({ active: !app.active }),
       });
-      void loadHubData();
+      void loadHubData(true);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to toggle app status', 'error');
     }
@@ -195,7 +261,7 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
         const detail = res.log?.error || (res.log?.statusCode ? `HTTP ${res.log.statusCode}` : 'Network error');
         showToast(`Test dispatch failed (${detail})`, 'error');
       }
-      void loadHubData();
+      void loadHubData(true);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Test dispatch failed', 'error');
     } finally {
@@ -264,7 +330,7 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
           <span className="select-all flex-1">{webhookEndpointUrl}</span>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Set your Verify Token and Phone Number ID in <strong>Meta API Settings</strong>. Incoming messages appear live only when the webhook&apos;s <span className="font-mono">phone_number_id</span> matches your active WhatsApp account.
+          Set your Verify Token and Phone Number ID in <strong>Meta API Settings</strong>. All incoming WhatsApp events sync in real time across every connected app and published instance.
         </p>
       </div>
 
@@ -359,7 +425,7 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
                     </div>
                   )}
                   {app.lastError && app.lastStatus === 'failed' && (
-                    <p className="text-[11px] text-rose-500 truncate mb-3" title={app.lastError}>
+                    <p className="text-[11px] text-rose-500 break-words leading-snug mb-3" title={app.lastError}>
                       {app.lastError}
                     </p>
                   )}
@@ -419,6 +485,144 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
         )}
       </div>
 
+      {/* Live Customer Responses & All-Device Outbound Feed */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-emerald-500" />
+              Live Customer Responses &amp; Sent Messages ({liveEvents.length})
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Watch outbound messages &amp; templates from any device/app and see how customers respond in real time.
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl">
+            {(
+              [
+                { id: 'all', label: 'All Live' },
+                { id: 'responses', label: 'Customer Replies' },
+                { id: 'outbound', label: 'Sent & Templates' },
+                { id: 'statuses', label: 'Statuses' },
+              ] as Array<{ id: LiveFeedTab; label: string }>
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setLiveFeedTab(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  liveFeedTab === tab.id
+                    ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+          {(() => {
+            const filteredEvents = liveEvents.filter((evt) => {
+              if (liveFeedTab === 'responses') return evt.kind === 'customer_response';
+              if (liveFeedTab === 'outbound') return evt.kind === 'outbound_message';
+              if (liveFeedTab === 'statuses') return evt.kind === 'status_update';
+              return true;
+            });
+
+            if (filteredEvents.length === 0) {
+              return (
+                <div className="p-10 text-center text-slate-400 text-sm">
+                  No live customer responses or outbound messages yet. Send a message/template from any device or reply from WhatsApp to watch it appear here instantaneously.
+                </div>
+              );
+            }
+
+            return (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[420px] overflow-y-auto">
+                {filteredEvents.slice(0, 40).map((evt) => {
+                  const isResponse = evt.kind === 'customer_response';
+                  const isOutbound = evt.kind === 'outbound_message';
+                  return (
+                    <div
+                      key={evt.id}
+                      className="p-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition flex flex-col gap-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {isResponse ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+                              <CornerDownRight className="w-3 h-3" />
+                              Customer Response
+                            </span>
+                          ) : isOutbound ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400">
+                              <Send className="w-3 h-3" />
+                              {evt.source}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                              <CheckCheck className="w-3 h-3" />
+                              Status
+                            </span>
+                          )}
+                          <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                            {evt.contactName}
+                          </span>
+                          <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                            {evt.contactPhone}
+                          </span>
+                          {evt.messageType && evt.messageType !== 'text' && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">
+                              {evt.messageType}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-slate-400 shrink-0">
+                          {evt.status && isOutbound && (
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase ${
+                                evt.status === 'read'
+                                  ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400'
+                                  : evt.status === 'delivered'
+                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                  : evt.status === 'failed'
+                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                              }`}
+                            >
+                              {evt.status}
+                            </span>
+                          )}
+                          <span>{new Date(evt.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                      </div>
+
+                      {evt.replyToBody && (
+                        <div className="pl-3 pr-2 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-l-2 border-emerald-500 rounded-r-lg text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">
+                            Sent ({evt.replyToSender || 'Message'}):{' '}
+                          </span>
+                          <span className="break-words">{evt.replyToBody}</span>
+                        </div>
+                      )}
+
+                      <p className="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">
+                        {evt.body}
+                      </p>
+
+                      {evt.errorMessage && (
+                        <p className="text-xs text-rose-500 break-words">{evt.errorMessage}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+      </div>
+
       {/* Recent Dispatch Logs */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -443,7 +647,7 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
                   <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                     <th className="p-4">Status</th>
                     <th className="p-4">App Name</th>
-                    <th className="p-4">Event</th>
+                    <th className="p-4">Event &amp; Customer Response</th>
                     <th className="p-4">Target URL</th>
                     <th className="p-4">Latency</th>
                     <th className="p-4">Timestamp</th>
@@ -474,8 +678,16 @@ export function WebhookHubManager({ showToast }: WebhookHubManagerProps) {
                           <div className="text-[11px] font-mono text-slate-400">PNID: {log.phoneNumberId}</div>
                         )}
                       </td>
-                      <td className="p-4 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        {log.eventType}
+                      <td className="p-4 max-w-sm">
+                        <div className="font-mono text-xs text-slate-600 dark:text-slate-300">
+                          {log.eventType}
+                          {log.contactPhone ? ` · ${log.contactName ? `${log.contactName} (${log.contactPhone})` : log.contactPhone}` : ''}
+                        </div>
+                        {log.preview && (
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5" title={log.preview}>
+                            {log.preview}
+                          </div>
+                        )}
                       </td>
                       <td className="p-4 font-mono text-xs text-slate-500 max-w-xs truncate" title={log.webhookUrl}>
                         {log.webhookUrl}

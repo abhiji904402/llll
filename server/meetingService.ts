@@ -43,6 +43,8 @@ const rooms = new Map<string, InternalMeetingRoom>();
 const socketToRoom = new Map<WebSocket, { roomId: string; peerId: string }>();
 let meetingsHydrated = false;
 let hydratePromise: Promise<void> | null = null;
+let meetingsUpdatedAt = 0;
+let lastMeetingsPulseCheckAt = 0;
 
 function getRtdbBaseUrl(): string {
   const raw =
@@ -56,6 +58,9 @@ function getRtdbBaseUrl(): string {
 async function persistMeetingsMeta(): Promise<void> {
   const baseUrl = getRtdbBaseUrl();
   if (!baseUrl) return;
+  const now = Date.now();
+  meetingsUpdatedAt = now;
+  lastMeetingsPulseCheckAt = now;
   const payload: Record<string, PersistedMeetingMeta> = {};
   for (const room of rooms.values()) {
     payload[room.id] = {
@@ -72,20 +77,92 @@ async function persistMeetingsMeta(): Promise<void> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3000);
-    await fetch(`${baseUrl}/voxcloud/meetings.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
+    await Promise.all([
+      fetch(`${baseUrl}/voxcloud/meetings.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      }),
+      fetch(`${baseUrl}/voxcloud/meetingsPulse.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updatedAt: now }),
+        signal: controller.signal,
+      }),
+    ]);
     clearTimeout(timer);
   } catch {
     // Best-effort persistence; in-memory server state remains authoritative
   }
 }
 
-export async function ensureMeetingsHydrated(): Promise<void> {
-  if (meetingsHydrated) return;
+export async function ensureMeetingsHydrated(forceCheck = false): Promise<void> {
+  if (meetingsHydrated && !forceCheck) return;
+  if (meetingsHydrated && forceCheck) {
+    if (Date.now() - lastMeetingsPulseCheckAt < 400) return;
+    lastMeetingsPulseCheckAt = Date.now();
+    const baseUrl = getRtdbBaseUrl();
+    if (!baseUrl) return;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+      const pulseResp = await fetch(`${baseUrl}/voxcloud/meetingsPulse.json`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!pulseResp.ok) return;
+      const pulseVal = (await pulseResp.json()) as { updatedAt?: number } | number | null;
+      const remoteTs =
+        typeof pulseVal === 'number' ? pulseVal : Number(pulseVal?.updatedAt || 0);
+      if (!remoteTs || remoteTs <= meetingsUpdatedAt) return;
+
+      const c2 = new AbortController();
+      const t2 = setTimeout(() => c2.abort(), 3000);
+      const resp = await fetch(`${baseUrl}/voxcloud/meetings.json`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: c2.signal,
+      });
+      clearTimeout(t2);
+      if (!resp.ok) return;
+      const data = (await resp.json()) as Record<string, PersistedMeetingMeta> | null;
+      const remoteIds = new Set<string>();
+      if (data && typeof data === 'object') {
+        for (const meta of Object.values(data)) {
+          if (!meta?.id || !meta?.title) continue;
+          remoteIds.add(meta.id);
+          if (!rooms.has(meta.id)) {
+            rooms.set(meta.id, {
+              id: String(meta.id),
+              code: String(meta.code || generateRoomCode()),
+              title: String(meta.title).slice(0, 120),
+              scheduledAt: Number(meta.scheduledAt || Date.now()),
+              durationMinutes: Math.max(5, Math.min(240, Number(meta.durationMinutes || 30))),
+              hostName: String(meta.hostName || 'Host').slice(0, 120),
+              hostUid: String(meta.hostUid || ''),
+              peers: new Map(),
+              messages: [],
+              createdAt: Number(meta.createdAt || Date.now()),
+            });
+          }
+        }
+      }
+      // Remove rooms that were deleted remotely (unless local peers are actively inside)
+      for (const [id, room] of Array.from(rooms.entries())) {
+        if (!remoteIds.has(id) && room.peers.size === 0) {
+          rooms.delete(id);
+        }
+      }
+      meetingsUpdatedAt = remoteTs;
+    } catch {
+      // Non-fatal sync error
+    }
+    return;
+  }
+
   if (hydratePromise) return hydratePromise;
   hydratePromise = (async () => {
     const baseUrl = getRtdbBaseUrl();
@@ -96,11 +173,18 @@ export async function ensureMeetingsHydrated(): Promise<void> {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3000);
-      const resp = await fetch(`${baseUrl}/voxcloud/meetings.json`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
-      });
+      const [resp, pulseResp] = await Promise.all([
+        fetch(`${baseUrl}/voxcloud/meetings.json`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        }),
+        fetch(`${baseUrl}/voxcloud/meetingsPulse.json`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        }),
+      ]);
       clearTimeout(timer);
       if (resp.ok) {
         const data = (await resp.json()) as Record<string, PersistedMeetingMeta> | null;
@@ -122,6 +206,13 @@ export async function ensureMeetingsHydrated(): Promise<void> {
           }
         }
       }
+      if (pulseResp.ok) {
+        const pulseVal = (await pulseResp.json()) as { updatedAt?: number } | number | null;
+        const remoteTs =
+          typeof pulseVal === 'number' ? pulseVal : Number(pulseVal?.updatedAt || 0);
+        if (remoteTs > meetingsUpdatedAt) meetingsUpdatedAt = remoteTs;
+      }
+      lastMeetingsPulseCheckAt = Date.now();
     } catch {
       // Non-fatal on boot
     } finally {
@@ -173,7 +264,7 @@ function toPublicRoom(room: InternalMeetingRoom): MeetingRoom {
 }
 
 export async function listPublicMeetings(): Promise<MeetingRoom[]> {
-  await ensureMeetingsHydrated();
+  await ensureMeetingsHydrated(true);
   return Array.from(rooms.values())
     .sort((a, b) => {
       const aLive = a.peers.size > 0 ? 1 : 0;

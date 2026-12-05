@@ -16,6 +16,8 @@ import {
   ensureEmployeesHydrated,
   ensureWorkspaceHydrated,
   findEmployeeByPhone,
+  findLastOutboundMessageForPhone,
+  findMessageByWaMessageId,
   getAssignedAgentForPhone,
   getFilteredWorkspaceForUser,
   getWorkspacePulseTimestamp,
@@ -101,11 +103,16 @@ import {
   updateParticipantMedia,
 } from './server/meetingService.ts';
 import {
+  ensureWebhookHubHydrated,
   listConnectedApps,
   addConnectedApp,
   updateConnectedApp,
   deleteConnectedApp,
   listWebhookDispatchLogs,
+  listWebhookLiveEvents,
+  findConnectedAppBySecret,
+  recordWebhookLiveEvent,
+  updateWebhookLiveEventStatus,
   dispatchWebhookToConnectedApps,
   testConnectedAppWebhook,
 } from './server/webhookHubService.ts';
@@ -205,18 +212,23 @@ function broadcastToAgents(
   wss.clients.forEach((client) => {
     const sock = client as AuthenticatedSocket;
     if (sock.readyState !== WebSocket.OPEN || !sock.uid) return;
-    // Admins always receive all live events; Employees ONLY receive events assigned to them
-    // (or lightweight workspace:refresh / call signaling notifications routed to them).
     if (sock.isAdmin) {
       sock.send(packet);
       return;
     }
     if (adminOnly) return;
-    if (notifyAllRefresh || event === 'workspace:refresh') {
+    if (
+      notifyAllRefresh ||
+      event === 'workspace:refresh' ||
+      event === 'webhook:message' ||
+      event === 'webhook:bot_reply' ||
+      event === 'webhook:status' ||
+      event === 'webhook:call_permission'
+    ) {
       sock.send(packet);
       return;
     }
-    if (targetUid && sock.uid === targetUid) {
+    if (!targetUid || sock.uid === targetUid) {
       sock.send(packet);
     }
   });
@@ -1259,40 +1271,21 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
       };
       const incomingPhoneNumberId = String(metadataObj.phone_number_id || '').trim();
 
-      // Strict Phone Number ID isolation for all phone-scoped webhook fields:
-      // Messages/calls only appear live when they arrive for the matching active Phone Number ID.
-      // Webhooks for an unknown/unconfigured Phone Number ID are safely ignored.
+      // Always record and broadcast every incoming Meta webhook in real-time so no chat,
+      // customer, or message is ever hidden or dropped across accounts or server restarts.
       if (field === 'messages' || field === 'smb_message_echoes' || field === 'calls') {
         let targetWaId = activeWaId;
         let targetPhoneNumberId = incomingPhoneNumberId || activePhoneNumberId;
-        let isActivePhoneMatch = true;
+        const isActivePhoneMatch = true;
 
         if (!isSimulated && incomingPhoneNumberId) {
           const matchedAcct = findWhatsAppAccountByPhoneNumberId(incomingPhoneNumberId);
-          if (hasConfiguredAccounts && !matchedAcct) {
-            recordWebhookDiagnostic({
-              method: 'POST',
-              statusCode: 200,
-              field: field || 'unknown',
-              phoneNumberId: incomingPhoneNumberId,
-              signatureStatus: 'FILTERED',
-              summary: `Ignored ${field} webhook: Phone Number ID ${incomingPhoneNumberId} does not match configured Phone Number ID (${activePhoneNumberId || 'none'}).`,
-            });
-            continue;
-          }
           if (matchedAcct) {
             targetWaId = matchedAcct.id;
             targetPhoneNumberId = matchedAcct.phoneNumberId;
-            isActivePhoneMatch =
-              !activePhoneNumberId || matchedAcct.phoneNumberId === activePhoneNumberId;
           } else {
-            isActivePhoneMatch =
-              !activePhoneNumberId || incomingPhoneNumberId === activePhoneNumberId;
+            targetPhoneNumberId = incomingPhoneNumberId;
           }
-        } else if (isSimulated && incomingPhoneNumberId && activePhoneNumberId) {
-          isActivePhoneMatch =
-            incomingPhoneNumberId === activePhoneNumberId ||
-            incomingPhoneNumberId === 'SIM_PHONE_ID';
         }
 
         const scopeMeta = {
@@ -1458,6 +1451,16 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
                 : 'text'
             ) as Message['type'];
 
+            // Link this customer response back to the exact message or template they replied to
+            const contextObj = m.context as { id?: string; from?: string } | undefined;
+            const explicitReplyWamid = typeof contextObj?.id === 'string' ? contextObj.id.trim() : '';
+            const repliedTarget =
+              (explicitReplyWamid ? await findMessageByWaMessageId(explicitReplyWamid) : null) ||
+              (await findLastOutboundMessageForPhone(normalizedFrom));
+            const replyToMessageId = explicitReplyWamid || repliedTarget?.waMessageId || repliedTarget?.id;
+            const replyToBody = repliedTarget?.body ? repliedTarget.body.slice(0, 300) : undefined;
+            const replyToSender = repliedTarget?.senderName || undefined;
+
             const saved = await recordInboundWebhookMessageInWorkspace({
               waMessageId,
               fromPhone: normalizedFrom,
@@ -1468,7 +1471,30 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
               mediaName,
               timestamp: Date.now(),
               selectedOptionId,
+              selectedOptionTitle,
+              replyToMessageId,
+              replyToBody,
+              replyToSender,
               ...scopeMeta,
+            });
+
+            recordWebhookLiveEvent({
+              kind: 'customer_response',
+              direction: 'inbound',
+              contactPhone: normalizedFrom,
+              contactName: saved.conversation.contactName || contactName,
+              messageType: msgType,
+              body,
+              source: 'Customer Response',
+              waMessageId,
+              status: 'received',
+              ...(replyToMessageId ? { replyToMessageId } : {}),
+              ...(replyToBody ? { replyToBody } : {}),
+              ...(replyToSender ? { replyToSender } : {}),
+              ...(selectedOptionTitle ? { buttonTitle: selectedOptionTitle } : {}),
+              ...(selectedOptionId ? { buttonPayload: selectedOptionId } : {}),
+              ...(targetPhoneNumberId ? { phoneNumberId: targetPhoneNumberId } : {}),
+              timestamp: saved.message.timestamp,
             });
 
             if (isActivePhoneMatch) {
@@ -1490,6 +1516,9 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
                   mediaName,
                   selectedOptionId,
                   selectedOptionTitle,
+                  replyToMessageId,
+                  replyToBody,
+                  replyToSender,
                   timestamp: saved.message.timestamp,
                   isSimulated,
                   ...scopeMeta,
@@ -1533,6 +1562,9 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
                 id?: string;
                 status?: string;
                 recipient_id?: string;
+                biz_opaque_callback_data?: string;
+                pricing?: { category?: string };
+                conversation?: { origin?: { type?: string } };
                 errors?: Array<{
                   code?: number;
                   title?: string;
@@ -1551,11 +1583,76 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
                   }`.trim()
                 : undefined;
 
-              await updateMessageStatusInWorkspace(
+              const statusResult = await updateMessageStatusInWorkspace(
                 st.id,
                 st.status as Message['status'],
-                errorMessage
+                errorMessage,
+                {
+                  recipientId: st.recipient_id,
+                  pricingCategory: st.pricing?.category,
+                  originType: st.conversation?.origin?.type,
+                  bizOpaqueData: st.biz_opaque_callback_data,
+                  ...scopeMeta,
+                }
               );
+
+              const updatedExistingLive = updateWebhookLiveEventStatus(st.id, st.status, errorMessage);
+
+              if (statusResult?.created && statusResult.conversation) {
+                const extConv = statusResult.conversation;
+                const extMsg = statusResult.message;
+                recordWebhookLiveEvent({
+                  kind: 'outbound_message',
+                  direction: 'outbound',
+                  contactPhone: extConv.contactPhone,
+                  contactName: extConv.contactName,
+                  messageType: extMsg.type,
+                  body: extMsg.body,
+                  source: extMsg.senderName || 'External App / Device',
+                  waMessageId: st.id,
+                  status: st.status,
+                  ...(errorMessage ? { errorMessage } : {}),
+                  ...(targetPhoneNumberId ? { phoneNumberId: targetPhoneNumberId } : {}),
+                  timestamp: extMsg.timestamp,
+                });
+
+                broadcastToAgents(
+                  'webhook:bot_reply',
+                  {
+                    conversationId: extConv.id,
+                    contactId: extConv.contactId,
+                    assignedAgentId: extConv.assignedAgentId,
+                    assignedAgentName: extConv.assignedAgentName,
+                    assignedTeam: extConv.assignedTeam,
+                    toPhone: extConv.contactPhone,
+                    contactName: extConv.contactName,
+                    waMessageId: st.id,
+                    type: extMsg.type,
+                    body: extMsg.body,
+                    senderName: extMsg.senderName,
+                    timestamp: extMsg.timestamp,
+                    ...scopeMeta,
+                  },
+                  { targetAgentUid: extConv.assignedAgentId || null }
+                );
+              } else if (!updatedExistingLive && st.recipient_id) {
+                const normRecip = st.recipient_id.startsWith('+') ? st.recipient_id : `+${st.recipient_id}`;
+                recordWebhookLiveEvent({
+                  kind: 'status_update',
+                  direction: 'status',
+                  contactPhone: normRecip,
+                  contactName: statusResult?.conversation?.contactName || normRecip,
+                  messageType: statusResult?.message?.type || 'status',
+                  body: statusResult?.message?.body
+                    ? `${st.status.toUpperCase()}: ${statusResult.message.body}`
+                    : `Message delivery status: ${st.status}`,
+                  source: 'Meta Delivery Status',
+                  waMessageId: st.id,
+                  status: st.status,
+                  ...(errorMessage ? { errorMessage } : {}),
+                  ...(targetPhoneNumberId ? { phoneNumberId: targetPhoneNumberId } : {}),
+                });
+              }
 
               if (isActivePhoneMatch) {
                 const targetUid = st.recipient_id
@@ -1598,9 +1695,43 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
             let body = '';
             let mediaUrl: string | undefined;
             let mediaName: string | undefined;
+            let templateName: string | undefined;
 
             if (msgType === 'text') {
               body = String((echo.text as { body?: string } | undefined)?.body || '');
+            } else if (msgType === 'template') {
+              const tpl = echo.template as
+                | {
+                    name?: string;
+                    language?: { code?: string };
+                    components?: Array<{
+                      type?: string;
+                      parameters?: Array<{ type?: string; text?: string }>;
+                    }>;
+                  }
+                | undefined;
+              templateName = tpl?.name;
+              const paramTexts = (tpl?.components || [])
+                .flatMap((c) => c.parameters || [])
+                .map((p) => p.text)
+                .filter(Boolean);
+              body = templateName
+                ? `Template: ${templateName}${paramTexts.length ? ` (${paramTexts.join(', ')})` : ''}`
+                : 'Template message sent from phone';
+            } else if (msgType === 'interactive') {
+              const inter = echo.interactive as
+                | {
+                    header?: { text?: string };
+                    body?: { text?: string };
+                    footer?: { text?: string };
+                  }
+                | undefined;
+              body = [inter?.header?.text, inter?.body?.text, inter?.footer?.text]
+                .filter(Boolean)
+                .join('\n') || 'Interactive message sent from phone';
+            } else if (msgType === 'button') {
+              const btn = echo.button as { text?: string; payload?: string } | undefined;
+              body = btn?.text || btn?.payload || 'Button message sent from phone';
             } else if (msgType === 'image') {
               const img = echo.image as { id?: string; caption?: string; link?: string; mime_type?: string } | undefined;
               body = img?.caption || 'Image attachment';
@@ -1636,6 +1767,16 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
               mediaUrl = stk?.link || (id ? `/api/whatsapp/media/${encodeURIComponent(id)}` : undefined);
               mediaName = inferMediaFilename(stk?.mime_type, 'sticker');
               if (id && !isSimulated) void downloadWhatsAppMedia(id, targetPhoneNumberId || undefined).catch(() => {});
+            } else if (msgType === 'location') {
+              const loc = echo.location as { name?: string; address?: string; latitude?: number; longitude?: number } | undefined;
+              body = loc?.name || loc?.address || `Location (${loc?.latitude ?? ''}, ${loc?.longitude ?? ''})`;
+            } else if (msgType === 'contacts') {
+              body = 'Shared a contact card';
+            } else if (msgType === 'order') {
+              body = 'Sent a catalog order';
+            } else if (msgType === 'reaction') {
+              const react = echo.reaction as { emoji?: string } | undefined;
+              body = react?.emoji ? `Reacted with ${react.emoji}` : 'Removed reaction';
             } else {
               body = `Sent WhatsApp ${msgType} from phone`;
             }
@@ -1660,6 +1801,21 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
               senderId: 'whatsapp_business_app',
               senderName: 'WhatsApp Business Phone',
               ...scopeMeta,
+            });
+
+            recordWebhookLiveEvent({
+              kind: 'outbound_message',
+              direction: 'outbound',
+              contactPhone: normalizedTo,
+              contactName: savedEcho.conversation.contactName || normalizedTo,
+              messageType: safeMsgType,
+              body: body || `Sent ${safeMsgType}`,
+              source: 'WhatsApp Business Phone',
+              waMessageId,
+              status: 'sent',
+              ...(templateName ? { templateName } : {}),
+              ...(targetPhoneNumberId ? { phoneNumberId: targetPhoneNumberId } : {}),
+              timestamp: savedEcho.message.timestamp,
             });
 
             if (isActivePhoneMatch) {
@@ -1907,6 +2063,7 @@ const handleWebhookVerify = (req: Request, res: Response): void => {
 
 const handleWebhookReceive = async (req: RawBodyRequest, res: Response): Promise<void> => {
   const sigHeader = req.headers['x-hub-signature-256'] as string | undefined;
+  const sha1Header = req.headers['x-hub-signature'] as string | undefined;
   const rawBody = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
   const cfg = getMetaConfig();
 
@@ -1935,6 +2092,10 @@ const handleWebhookReceive = async (req: RawBodyRequest, res: Response): Promise
   };
   const firstPhoneNumberId = String(firstValue.metadata?.phone_number_id || '').trim();
   const activePhoneNumberId = getActivePhoneNumberId();
+  const matchedAcct = firstPhoneNumberId
+    ? findWhatsAppAccountByPhoneNumberId(firstPhoneNumberId)
+    : undefined;
+  const effectiveAppSecret = (matchedAcct?.appSecret || cfg.appSecret || '').trim() || undefined;
   const callsArr = firstValue.calls;
   const msgsArr = firstValue.messages;
   const statusesArr = firstValue.statuses;
@@ -1959,24 +2120,40 @@ const handleWebhookReceive = async (req: RawBodyRequest, res: Response): Promise
     statusCode: 200,
     field: firstField,
     phoneNumberId: firstPhoneNumberId || undefined,
-    signatureStatus: cfg.appSecret ? 'VALID' : 'NOT_CONFIGURED',
+    signatureStatus: effectiveAppSecret ? 'VALID' : 'NOT_CONFIGURED',
     summary,
   });
 
-  // Acknowledge immediately to prevent Meta retries
-  res.status(200).json({ status: 'EVENT_RECEIVED' });
-
-  try {
-    await processMetaWebhookPayload(req.body as Record<string, unknown>, false);
-    void dispatchWebhookToConnectedApps(firstField, req.body, {
+  // Forward to all connected apps AND process workspace in parallel BEFORE sending 200 OK
+  // (capped at 4.8s so Cloud Run keeps full CPU during dispatch while Meta always gets a fast 200 OK).
+  const workPromise = Promise.allSettled([
+    dispatchWebhookToConnectedApps(firstField, req.body, {
       phoneNumberId: firstPhoneNumberId || undefined,
       rawBody,
       originalSignature: sigHeader,
-      fallbackAppSecret: cfg.appSecret || undefined,
-    });
-  } catch (err) {
-    console.error('Webhook processing failure:', err);
+      originalSha1Signature: sha1Header,
+      fallbackAppSecret: effectiveAppSecret,
+    }).catch((err) => {
+      console.error('Webhook Hub dispatch failure:', err);
+    }),
+    processMetaWebhookPayload(req.body as Record<string, unknown>, false).catch((err) => {
+      console.error('Webhook processing failure:', err);
+    }),
+  ]);
+
+  let ackTimer: ReturnType<typeof setTimeout> | null = null;
+  await Promise.race([
+    workPromise,
+    new Promise<void>((resolve) => {
+      ackTimer = setTimeout(resolve, 4800);
+    }),
+  ]);
+  if (ackTimer) clearTimeout(ackTimer);
+
+  if (!res.headersSent) {
+    res.status(200).json({ status: 'EVENT_RECEIVED' });
   }
+  await workPromise;
 };
 
 // Mount on all standard webhook paths so any Meta Callback URL configuration works
@@ -1986,15 +2163,17 @@ app.post(['/webhook', '/api/webhook', '/api/webhooks/whatsapp'], (req, res) => {
 });
 
 // Webhook Hub Multi-App Dispatcher APIs (Admin Only)
-app.get('/api/hub/apps', requireFirebaseAuth, (req: Request, res: Response) => {
+app.get('/api/hub/apps', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!isWorkspaceAdmin(req)) {
     res.status(403).json({ error: 'Only workspace admins can access Webhook Hub endpoints.' });
     return;
   }
-  res.json({ ok: true, apps: listConnectedApps() });
+  const forceFresh = req.query.fresh === '1';
+  const apps = await listConnectedApps(forceFresh);
+  res.json({ ok: true, apps });
 });
 
-app.post('/api/hub/apps', requireFirebaseAuth, (req: Request, res: Response) => {
+app.post('/api/hub/apps', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!isWorkspaceAdmin(req)) {
     res.status(403).json({ error: 'Only workspace admins can add Webhook Hub endpoints.' });
     return;
@@ -2005,8 +2184,11 @@ app.post('/api/hub/apps', requireFirebaseAuth, (req: Request, res: Response) => 
     return;
   }
   try {
-    const appItem = addConnectedApp({ name, webhookUrl, secretToken, eventFilter, active });
-    res.json({ ok: true, app: appItem });
+    const result = await addConnectedApp({ name, webhookUrl, secretToken, eventFilter, active });
+    if (!result.persistedToRtdb) {
+      console.warn('Webhook Hub app saved locally, but failed to persist to Firebase Realtime Database.');
+    }
+    res.json({ ok: true, app: result.app, persistedToRtdb: result.persistedToRtdb });
   } catch (err) {
     res.status(400).json({
       error: err instanceof Error ? err.message : 'Invalid webhook endpoint configuration',
@@ -2014,18 +2196,21 @@ app.post('/api/hub/apps', requireFirebaseAuth, (req: Request, res: Response) => 
   }
 });
 
-app.put('/api/hub/apps/:id', requireFirebaseAuth, (req: Request, res: Response) => {
+app.put('/api/hub/apps/:id', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!isWorkspaceAdmin(req)) {
     res.status(403).json({ error: 'Only workspace admins can update Webhook Hub endpoints.' });
     return;
   }
   try {
-    const updated = updateConnectedApp(req.params.id, req.body || {});
+    const updated = await updateConnectedApp(req.params.id, req.body || {});
     if (!updated) {
       res.status(404).json({ error: 'Connected app not found' });
       return;
     }
-    res.json({ ok: true, app: updated });
+    if (!updated.persistedToRtdb) {
+      console.warn('Webhook Hub app updated locally, but failed to persist to Firebase Realtime Database.');
+    }
+    res.json({ ok: true, app: updated.app, persistedToRtdb: updated.persistedToRtdb });
   } catch (err) {
     res.status(400).json({
       error: err instanceof Error ? err.message : 'Invalid webhook endpoint update',
@@ -2033,17 +2218,17 @@ app.put('/api/hub/apps/:id', requireFirebaseAuth, (req: Request, res: Response) 
   }
 });
 
-app.delete('/api/hub/apps/:id', requireFirebaseAuth, (req: Request, res: Response) => {
+app.delete('/api/hub/apps/:id', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!isWorkspaceAdmin(req)) {
     res.status(403).json({ error: 'Only workspace admins can delete Webhook Hub endpoints.' });
     return;
   }
-  const deleted = deleteConnectedApp(req.params.id);
-  if (!deleted) {
+  const result = await deleteConnectedApp(req.params.id);
+  if (!result.deleted) {
     res.status(404).json({ error: 'Connected app not found' });
     return;
   }
-  res.json({ ok: true });
+  res.json({ ok: true, persistedToRtdb: result.persistedToRtdb });
 });
 
 app.post('/api/hub/apps/:id/test', requireFirebaseAuth, async (req: Request, res: Response) => {
@@ -2063,12 +2248,140 @@ app.post('/api/hub/apps/:id/test', requireFirebaseAuth, async (req: Request, res
   res.json({ ok: true, log });
 });
 
-app.get('/api/hub/logs', requireFirebaseAuth, (req: Request, res: Response) => {
+app.get('/api/hub/logs', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!isWorkspaceAdmin(req)) {
     res.status(403).json({ error: 'Only workspace admins can view Webhook Hub logs.' });
     return;
   }
-  res.json({ ok: true, logs: listWebhookDispatchLogs() });
+  const forceFresh = req.query.fresh === '1';
+  const logs = await listWebhookDispatchLogs(forceFresh);
+  res.json({ ok: true, logs });
+});
+
+app.get('/api/hub/events', requireFirebaseAuth, async (req: Request, res: Response) => {
+  if (!isWorkspaceAdmin(req)) {
+    res.status(403).json({ error: 'Only workspace admins can view live Webhook Hub activity.' });
+    return;
+  }
+  const forceFresh = req.query.fresh === '1';
+  const events = await listWebhookLiveEvents(forceFresh);
+  res.json({ ok: true, events });
+});
+
+// Connected External App Send & Sync Relay:
+// External apps (e.g. OMS / ERP) can send templates or messages via this endpoint using their
+// Connected App Secret (X-Hub-Secret or Authorization: Bearer <secret>) so exact message/template
+// text appears live in every VoxCloud inbox AND customer replies link directly to it.
+app.post('/api/hub/send', async (req: Request, res: Response) => {
+  try {
+    const headerSecret = String(req.headers['x-hub-secret'] || '').trim();
+    const authHeader = String(req.headers.authorization || '').trim();
+    const bearerSecret = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const connectedApp =
+      (headerSecret ? await findConnectedAppBySecret(headerSecret) : null) ||
+      (bearerSecret ? await findConnectedAppBySecret(bearerSecret) : null);
+
+    let senderId = '';
+    let senderName = '';
+    if (connectedApp) {
+      senderId = `app_${connectedApp.id}`;
+      senderName = `${connectedApp.name} (App)`;
+    } else if (bearerSecret) {
+      const verified = await verifyWorkspaceAuthToken(bearerSecret);
+      if (verified?.isAdmin) {
+        senderId = verified.uid;
+        senderName = verified.name || verified.email || 'Admin API';
+      }
+    }
+
+    if (!senderId) {
+      res.status(401).json({
+        ok: false,
+        error: 'Unauthorized. Pass X-Hub-Secret matching an active Webhook Hub app secret.',
+      });
+      return;
+    }
+
+    const payload = (req.body || {}) as Parameters<typeof sendWhatsAppGraphMessage>[0] & {
+      contactName?: string;
+      conversationId?: string;
+    };
+    if (!payload.to || !payload.type) {
+      res.status(400).json({ ok: false, error: 'Missing required fields: to and type' });
+      return;
+    }
+
+    const result = await sendWhatsAppGraphMessage(payload);
+    const bodyText =
+      payload.body ||
+      (payload.templateName
+        ? `Template: ${payload.templateName}${
+            Array.isArray(payload.templateVariables) && payload.templateVariables.length > 0
+              ? ` (${payload.templateVariables.join(', ')})`
+              : ''
+          }`
+        : payload.type);
+
+    const saved = await recordOutboundMessageInWorkspace({
+      toPhone: payload.to,
+      contactName: payload.contactName,
+      conversationId: payload.conversationId,
+      type: payload.type as Message['type'],
+      body: bodyText,
+      mediaUrl: payload.mediaUrl,
+      mediaName: payload.mediaName,
+      interactiveData: payload.interactive as Message['interactiveData'],
+      waMessageId: result.waMessageId,
+      status: 'sent',
+      senderId,
+      senderName,
+    });
+
+    recordWebhookLiveEvent({
+      kind: 'outbound_message',
+      direction: 'outbound',
+      contactPhone: saved.conversation.contactPhone,
+      contactName: saved.conversation.contactName,
+      messageType: payload.type,
+      body: bodyText,
+      source: senderName,
+      waMessageId: result.waMessageId,
+      status: 'sent',
+      ...(payload.templateName ? { templateName: payload.templateName } : {}),
+      timestamp: saved.message.timestamp,
+    });
+
+    broadcastToAgents(
+      'webhook:bot_reply',
+      {
+        conversationId: saved.conversation.id,
+        contactId: saved.conversation.contactId,
+        assignedAgentId: saved.conversation.assignedAgentId,
+        assignedAgentName: saved.conversation.assignedAgentName,
+        assignedTeam: saved.conversation.assignedTeam,
+        toPhone: saved.conversation.contactPhone,
+        contactName: saved.conversation.contactName,
+        waMessageId: result.waMessageId,
+        type: payload.type,
+        body: bodyText,
+        senderName,
+        timestamp: saved.message.timestamp,
+      },
+      { targetAgentUid: saved.conversation.assignedAgentId || null }
+    );
+    broadcastToAgents(
+      'workspace:refresh',
+      { reason: 'hub_app_send', conversationId: saved.conversation.id },
+      { notifyAllRefresh: true }
+    );
+
+    res.json({ ok: true, ...result, conversationId: saved.conversation.id, messageId: saved.message.id });
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Hub WhatsApp send failed',
+    });
+  }
 });
 
 async function probePublicWebhookReachability(baseUrl: string): Promise<{
@@ -2784,30 +3097,73 @@ app.post('/api/whatsapp/send', requireFirebaseAuth, async (req: Request, res: Re
         : payload.mediaUrl;
 
     if (req.user) {
+      const sentBody =
+        payload.body ||
+        (payload.templateName
+          ? `Template: ${payload.templateName}${
+              Array.isArray(payload.templateVariables) && payload.templateVariables.length > 0
+                ? ` (${payload.templateVariables.join(', ')})`
+                : ''
+            }`
+          : payload.type);
+      const senderLabel = req.user.name || req.user.email || 'Agent';
       const saved = await recordOutboundMessageInWorkspace({
         toPhone: payload.to,
         contactName: payload.contactName,
         conversationId: payload.conversationId,
         type: payload.type as Message['type'],
-        body: payload.body || (payload.templateName ? `Template: ${payload.templateName}` : payload.type),
+        body: sentBody,
         mediaUrl: durableMediaUrl,
         mediaName: payload.mediaName,
         interactiveData: payload.interactive as Message['interactiveData'],
         waMessageId: result.waMessageId,
         status: 'sent',
         senderId: req.user.uid,
-        senderName: req.user.name || req.user.email || 'Agent',
+        senderName: senderLabel,
+      });
+      recordWebhookLiveEvent({
+        kind: 'outbound_message',
+        direction: 'outbound',
+        contactPhone: saved.conversation.contactPhone,
+        contactName: saved.conversation.contactName,
+        messageType: payload.type,
+        body: sentBody,
+        source: senderLabel,
+        waMessageId: result.waMessageId,
+        status: 'sent',
+        ...(payload.templateName ? { templateName: payload.templateName } : {}),
+        timestamp: saved.message.timestamp,
       });
       await logActivity({
         type: 'message_sent',
         actorId: req.user.uid,
-        actorName: req.user.name || req.user.email || 'Agent',
+        actorName: senderLabel,
         actorRole: req.user.role,
         conversationId: saved.conversation.id,
         contactName: saved.conversation.contactName,
         contactPhone: saved.conversation.contactPhone,
         details: `${req.user.name || 'Agent'} sent WhatsApp ${payload.type} to ${saved.conversation.contactName} (${saved.conversation.contactPhone}).`,
       });
+      broadcastToAgents(
+        'webhook:bot_reply',
+        {
+          conversationId: saved.conversation.id,
+          contactId: saved.conversation.contactId,
+          assignedAgentId: saved.conversation.assignedAgentId,
+          assignedAgentName: saved.conversation.assignedAgentName,
+          assignedTeam: saved.conversation.assignedTeam,
+          toPhone: saved.conversation.contactPhone,
+          contactName: saved.conversation.contactName,
+          waMessageId: result.waMessageId,
+          type: payload.type,
+          body: sentBody,
+          mediaUrl: durableMediaUrl,
+          mediaName: payload.mediaName,
+          senderName: senderLabel,
+          timestamp: saved.message.timestamp,
+        },
+        { targetAgentUid: saved.conversation.assignedAgentId || null }
+      );
       broadcastToAgents(
         'workspace:refresh',
         { reason: 'message_sent', conversationId: saved.conversation.id },
@@ -3074,14 +3430,66 @@ app.post('/api/campaigns/dispatch', requireFirebaseAuth, async (req: Request, re
   for (let i = 0; i < recipients.length; i += 1) {
     const recipient = recipients[i];
     try {
+      const vars = recipient.variables || [recipient.name];
       const sendRes = await sendWhatsAppGraphMessage({
         to: recipient.phone,
         type: 'template',
         templateName,
         templateLanguage: language || 'en_US',
-        templateVariables: recipient.variables || [recipient.name],
+        templateVariables: vars,
       });
       sentCount += 1;
+
+      const templateSummary = `Template: ${templateName}${
+        vars.filter(Boolean).length > 0 ? ` (${vars.filter(Boolean).join(', ')})` : ''
+      }`;
+      const savedTpl = await recordOutboundMessageInWorkspace({
+        toPhone: recipient.phone,
+        contactName: recipient.name,
+        type: 'template',
+        body: templateSummary,
+        waMessageId: sendRes.waMessageId,
+        status: 'sent',
+        senderId: req.user?.uid || 'campaign_bot',
+        senderName: 'Campaign Template',
+      });
+      recordWebhookLiveEvent({
+        kind: 'outbound_message',
+        direction: 'outbound',
+        contactPhone: savedTpl.conversation.contactPhone,
+        contactName: savedTpl.conversation.contactName,
+        messageType: 'template',
+        body: templateSummary,
+        source: 'Campaign Template',
+        waMessageId: sendRes.waMessageId,
+        status: 'sent',
+        templateName,
+        timestamp: savedTpl.message.timestamp,
+      });
+      broadcastToAgents(
+        'webhook:bot_reply',
+        {
+          conversationId: savedTpl.conversation.id,
+          contactId: savedTpl.conversation.contactId,
+          assignedAgentId: savedTpl.conversation.assignedAgentId,
+          assignedAgentName: savedTpl.conversation.assignedAgentName,
+          assignedTeam: savedTpl.conversation.assignedTeam,
+          toPhone: savedTpl.conversation.contactPhone,
+          contactName: savedTpl.conversation.contactName,
+          waMessageId: sendRes.waMessageId,
+          type: 'template',
+          body: templateSummary,
+          senderName: 'Campaign Template',
+          timestamp: savedTpl.message.timestamp,
+        },
+        { targetAgentUid: savedTpl.conversation.assignedAgentId || null }
+      );
+      broadcastToAgents(
+        'workspace:refresh',
+        { reason: 'campaign_template_sent', conversationId: savedTpl.conversation.id },
+        { notifyAllRefresh: true }
+      );
+
       if (sendRes.mode === 'simulator') {
         deliveredCount += 1;
         if (i % 4 !== 3) {
@@ -4168,6 +4576,7 @@ function startServer(): void {
     void ensureActiveFlowHydrated();
     void ensureEmployeesHydrated();
     void ensureWorkspaceHydrated();
+    void ensureWebhookHubHydrated();
   });
 
   const gracefulShutdown = (signal: string) => {

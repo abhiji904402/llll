@@ -79,6 +79,8 @@ export interface SharedWorkspaceData {
 
 let employeesMap: Record<string, StoredEmployee> = {};
 let employeesHydrated = false;
+let employeesUpdatedAt = 0;
+let lastEmployeesPulseCheckAt = 0;
 
 let sharedWorkspace: SharedWorkspaceData = {
   contacts: {},
@@ -241,26 +243,52 @@ async function rtdbPut(subPath: string, data: unknown): Promise<void> {
   }
 }
 
-export async function ensureEmployeesHydrated(): Promise<void> {
-  if (employeesHydrated) return;
-  employeesHydrated = true;
+export async function ensureEmployeesHydrated(forceCheck = false): Promise<void> {
+  if (!employeesHydrated) {
+    employeesHydrated = true;
 
-  try {
-    if (fs.existsSync(EMPLOYEES_LOCAL_CACHE)) {
-      const raw = fs.readFileSync(EMPLOYEES_LOCAL_CACHE, 'utf-8');
-      const parsed = JSON.parse(raw) as Record<string, StoredEmployee>;
-      if (parsed && typeof parsed === 'object') {
-        employeesMap = { ...parsed, ...employeesMap };
+    try {
+      if (fs.existsSync(EMPLOYEES_LOCAL_CACHE)) {
+        const raw = fs.readFileSync(EMPLOYEES_LOCAL_CACHE, 'utf-8');
+        const parsed = JSON.parse(raw) as Record<string, StoredEmployee>;
+        if (parsed && typeof parsed === 'object') {
+          employeesMap = { ...parsed, ...employeesMap };
+        }
       }
+    } catch {
+      // Ignore local cache read error
     }
-  } catch {
-    // Ignore local cache read error
+
+    const [remote, pulse] = await Promise.all([
+      rtdbGet<Record<string, StoredEmployee>>('voxcloud/serverPrivate/employees'),
+      rtdbGet<{ updatedAt?: number }>('voxcloud/serverPrivate/employeesPulse'),
+    ]);
+    if (remote && typeof remote === 'object') {
+      employeesMap = { ...remote };
+      persistEmployeesLocal();
+    }
+    if (pulse?.updatedAt) {
+      employeesUpdatedAt = Math.max(employeesUpdatedAt, pulse.updatedAt);
+    }
+    lastEmployeesPulseCheckAt = Date.now();
+    return;
   }
 
-  const remote = await rtdbGet<Record<string, StoredEmployee>>('voxcloud/serverPrivate/employees');
-  if (remote && typeof remote === 'object') {
-    employeesMap = { ...employeesMap, ...remote };
-    persistEmployeesLocal();
+  if (forceCheck && Date.now() - lastEmployeesPulseCheckAt > 400) {
+    lastEmployeesPulseCheckAt = Date.now();
+    const pulse = await rtdbGet<{ updatedAt?: number }>('voxcloud/serverPrivate/employeesPulse');
+    if (pulse?.updatedAt && pulse.updatedAt > employeesUpdatedAt) {
+      const remote = await rtdbGet<Record<string, StoredEmployee>>('voxcloud/serverPrivate/employees');
+      if (remote !== null && typeof remote === 'object') {
+        employeesMap = { ...remote };
+        employeesUpdatedAt = pulse.updatedAt;
+        persistEmployeesLocal();
+      } else if (remote === null) {
+        employeesMap = {};
+        employeesUpdatedAt = pulse.updatedAt;
+        persistEmployeesLocal();
+      }
+    }
   }
 }
 
@@ -273,8 +301,15 @@ function persistEmployeesLocal(): void {
 }
 
 async function saveEmployees(): Promise<void> {
+  const now = Date.now();
+  employeesUpdatedAt = now;
+  lastEmployeesPulseCheckAt = now;
   persistEmployeesLocal();
-  await rtdbPut('voxcloud/serverPrivate/employees', employeesMap);
+  await Promise.all([
+    rtdbPut('voxcloud/serverPrivate/employees', employeesMap),
+    rtdbPut('voxcloud/serverPrivate/employeesPulse', { updatedAt: now }),
+    rtdbPut('voxcloud/sharedWorkspacePulse', { updatedAt: Math.max(now, sharedWorkspace.updatedAt || 0) }),
+  ]);
 }
 
 function extractTimestampMs(val: unknown): number {
@@ -367,13 +402,13 @@ function doesRecordMatchScope(
 }
 
 function deduplicateWorkspaceByPhone(): void {
-  // 1. Deduplicate contacts per (accountScope, normalized phone digits) so multi-number chats never collide
+  // 1. Deduplicate contacts per normalized phone digits so every user has one unified profile
   const contactsByScopeDigits = new Map<string, Contact[]>();
   for (const c of Object.values(sharedWorkspace.contacts)) {
     if (!c?.id) continue;
     const digits = normalizePhoneDigits(c.phone);
     if (!digits) continue;
-    const key = `${getRecordAccountScopeKey(c)}::${digits}`;
+    const key = `all::${digits}`;
     const list = contactsByScopeDigits.get(key) || [];
     list.push(c);
     contactsByScopeDigits.set(key, list);
@@ -414,13 +449,13 @@ function deduplicateWorkspaceByPhone(): void {
     scopeDigitsToCanonicalContactId.set(scopeKey, primary.id);
   }
 
-  // 2. Deduplicate conversations per (accountScope, normalized phone digits)
+  // 2. Deduplicate conversations per normalized phone digits so all messages for a user stay in one thread
   const convsByScopeDigits = new Map<string, Conversation[]>();
   for (const conv of Object.values(sharedWorkspace.conversations)) {
     if (!conv?.id) continue;
     const digits = normalizePhoneDigits(conv.contactPhone);
     if (!digits) continue;
-    const key = `${getRecordAccountScopeKey(conv)}::${digits}`;
+    const key = `all::${digits}`;
     const list = convsByScopeDigits.get(key) || [];
     list.push(conv);
     convsByScopeDigits.set(key, list);
@@ -481,19 +516,36 @@ function deduplicateWorkspaceByPhone(): void {
 }
 
 function applyWorkspaceTombstones(): void {
-  for (const [cid, c] of Object.entries(sharedWorkspace.contacts)) {
-    const deletedAt = getContactDeletedAt(cid, c?.phone);
-    if (deletedAt > 0) {
-      delete sharedWorkspace.contacts[cid];
+  const activePhones = new Set<string>();
+  const removedConvIds = new Set<string>();
+
+  for (const [convId, conv] of Object.entries(sharedWorkspace.conversations)) {
+    const deletedAt = getConversationDeletedAt(convId, conv?.contactPhone);
+    const lastActivity = Math.max(conv?.lastMessageAt || 0, conv?.lastInboundAt || 0);
+    if (deletedAt > 0 && lastActivity <= deletedAt + 2000) {
+      delete sharedWorkspace.conversations[convId];
+      removedConvIds.add(convId);
+    } else {
+      if (deletedAt > 0 && lastActivity > deletedAt + 2000) {
+        clearTombstonesForPhone({
+          phone: conv?.contactPhone,
+          conversationId: convId,
+          clearContact: true,
+          clearConversation: true,
+        });
+      }
+      const digits = normalizePhoneDigits(conv?.contactPhone || '');
+      if (digits) activePhones.add(digits);
     }
   }
 
-  const removedConvIds = new Set<string>();
-  for (const [convId, conv] of Object.entries(sharedWorkspace.conversations)) {
-    const deletedAt = getConversationDeletedAt(convId, conv?.contactPhone);
-    if (deletedAt > 0) {
-      delete sharedWorkspace.conversations[convId];
-      removedConvIds.add(convId);
+  for (const [cid, c] of Object.entries(sharedWorkspace.contacts)) {
+    const digits = normalizePhoneDigits(c?.phone || '');
+    if (digits && activePhones.has(digits)) continue;
+    const deletedAt = getContactDeletedAt(cid, c?.phone);
+    const updatedAt = Math.max(extractTimestampMs(c?.updatedAt), extractTimestampMs(c?.createdAt));
+    if (deletedAt > 0 && updatedAt <= deletedAt + 2000) {
+      delete sharedWorkspace.contacts[cid];
     }
   }
 
@@ -503,7 +555,12 @@ function applyWorkspaceTombstones(): void {
     const phoneDeletedAt = convDigitsMatch
       ? sharedWorkspace.deletedConversationPhones[convDigitsMatch[1]] || 0
       : 0;
-    if (removedConvIds.has(m.conversationId) || convDeletedAt > 0 || phoneDeletedAt > 0) {
+    const effectiveDeletedAt = Math.max(convDeletedAt, phoneDeletedAt);
+    const msgTs = Number(m.timestamp || 0);
+    if (
+      removedConvIds.has(m.conversationId) ||
+      (effectiveDeletedAt > 0 && msgTs <= effectiveDeletedAt + 2000)
+    ) {
       delete sharedWorkspace.messages[mid];
     }
   }
@@ -566,18 +623,28 @@ function mergeRemoteWorkspace(remote: Partial<SharedWorkspaceData>): void {
     remote.deletedConversationPhones
   );
 
+  const mergedContacts: Record<string, Contact> = {
+    ...sharedWorkspace.contacts,
+    ...(remote.contacts || {}),
+  };
+  const mergedConversations: Record<string, Conversation> = { ...sharedWorkspace.conversations };
+  for (const [cid, rConv] of Object.entries(remote.conversations || {})) {
+    const localConv = mergedConversations[cid];
+    if (!localConv || (rConv.lastMessageAt || 0) >= (localConv.lastMessageAt || 0)) {
+      mergedConversations[cid] = rConv;
+    }
+  }
+  const mergedMessages: Record<string, Message> = {
+    ...sharedWorkspace.messages,
+    ...(remote.messages || {}),
+  };
+
   sharedWorkspace = {
     ...sharedWorkspace,
     adminProfile: remote.adminProfile || sharedWorkspace.adminProfile,
-    contacts: remoteIsNewer
-      ? { ...(remote.contacts || {}) }
-      : { ...sharedWorkspace.contacts, ...(remote.contacts || {}) },
-    conversations: remoteIsNewer
-      ? { ...(remote.conversations || {}) }
-      : { ...sharedWorkspace.conversations },
-    messages: remoteIsNewer
-      ? { ...(remote.messages || {}) }
-      : { ...sharedWorkspace.messages, ...(remote.messages || {}) },
+    contacts: mergedContacts,
+    conversations: mergedConversations,
+    messages: mergedMessages,
     callLogs: { ...sharedWorkspace.callLogs, ...(remote.callLogs || {}) },
     templates: { ...sharedWorkspace.templates, ...(remote.templates || {}) },
     flows: { ...sharedWorkspace.flows, ...(remote.flows || {}) },
@@ -592,15 +659,6 @@ function mergeRemoteWorkspace(remote: Partial<SharedWorkspaceData>): void {
     deletedConversationPhones: mergedDeletedConversationPhones,
     updatedAt: Math.max(remote.updatedAt || 0, sharedWorkspace.updatedAt || 0),
   };
-
-  if (!remoteIsNewer) {
-    for (const [cid, rConv] of Object.entries(remote.conversations || {})) {
-      const localConv = sharedWorkspace.conversations[cid];
-      if (!localConv || (rConv.lastMessageAt || 0) >= (localConv.lastMessageAt || 0)) {
-        sharedWorkspace.conversations[cid] = rConv;
-      }
-    }
-  }
 
   applyWorkspaceTombstones();
 }
@@ -659,7 +717,7 @@ export async function ensureWorkspaceHydrated(forceCheckRemote = false): Promise
     return;
   }
 
-  if (forceCheckRemote && Date.now() - lastPulseCheckAt > 1200) {
+  if (forceCheckRemote && Date.now() - lastPulseCheckAt > 250) {
     lastPulseCheckAt = Date.now();
     const pulse = await rtdbGet<{ updatedAt?: number }>('voxcloud/sharedWorkspacePulse');
     if (pulse?.updatedAt && pulse.updatedAt > (sharedWorkspace.updatedAt || 0)) {
@@ -812,8 +870,8 @@ export function toPublicEmployee(
 }
 
 export async function listEmployees(includePhone: boolean): Promise<EmployeeRecord[]> {
-  await ensureEmployeesHydrated();
-  await ensureWorkspaceHydrated();
+  await ensureEmployeesHydrated(true);
+  await ensureWorkspaceHydrated(true);
   const stats = computeEmployeeStats();
   return Object.values(employeesMap)
     .sort((a, b) => b.createdAt - a.createdAt)
@@ -1385,6 +1443,10 @@ export async function recordInboundWebhookMessageInWorkspace(params: {
   mediaName?: string;
   timestamp: number;
   selectedOptionId?: string;
+  selectedOptionTitle?: string;
+  replyToMessageId?: string;
+  replyToBody?: string;
+  replyToSender?: string;
   whatsappAccountId?: string;
   phoneNumberId?: string;
 }): Promise<{ conversation: Conversation; message: Message }> {
@@ -1404,14 +1466,12 @@ export async function recordInboundWebhookMessageInWorkspace(params: {
   // A brand-new inbound message legitimately starts/resumes a conversation for this phone
   clearTombstonesForPhone({ phone: formattedPhone, clearContact: true, clearConversation: true });
 
-  // Find or create contact scoped strictly to this phoneNumberId / whatsappAccountId
+  // Find or create contact by normalized phone digits so every user has a single unified chat
   let contact = Object.values(sharedWorkspace.contacts).find(
-    (c) =>
-      normalizePhoneDigits(c.phone) === digits &&
-      doesRecordMatchScope(c, activeWaId, targetPhoneNumberId)
+    (c) => normalizePhoneDigits(c.phone) === digits
   );
   if (!contact) {
-    const contactId = `ct_${digits}_${scopeSuffix}`;
+    const contactId = `ct_${digits}`;
     contact = {
       id: contactId,
       ownerId,
@@ -1427,11 +1487,9 @@ export async function recordInboundWebhookMessageInWorkspace(params: {
     sharedWorkspace.contacts[contactId] = contact;
   }
 
-  // Find or create conversation scoped strictly to this phoneNumberId / whatsappAccountId
+  // Find or create conversation by normalized phone digits
   let conv = Object.values(sharedWorkspace.conversations).find(
-    (c) =>
-      (c.contactId === contact!.id || normalizePhoneDigits(c.contactPhone) === digits) &&
-      doesRecordMatchScope(c, activeWaId, targetPhoneNumberId)
+    (c) => c.contactId === contact!.id || normalizePhoneDigits(c.contactPhone) === digits
   );
 
   let detectedTeam: AgentTeam = conv?.assignedTeam || 'General';
@@ -1498,6 +1556,17 @@ export async function recordInboundWebhookMessageInWorkspace(params: {
   sharedWorkspace.conversations[conv.id] = conv;
 
   const msgId = `msg_${(params.waMessageId || `in_${now}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80)}`;
+  const interactiveContext =
+    params.selectedOptionId || params.selectedOptionTitle || params.replyToBody || params.replyToMessageId
+      ? {
+          kind: 'button' as const,
+          ...(params.selectedOptionId ? { selectedOptionId: params.selectedOptionId } : {}),
+          ...(params.selectedOptionTitle ? { selectedOptionTitle: params.selectedOptionTitle } : {}),
+          ...(params.replyToMessageId ? { replyToMessageId: params.replyToMessageId } : {}),
+          ...(params.replyToBody ? { replyToBody: params.replyToBody.slice(0, 300) } : {}),
+          ...(params.replyToSender ? { replyToSender: params.replyToSender.slice(0, 100) } : {}),
+        }
+      : undefined;
   const msg: Message = {
     id: msgId,
     ownerId,
@@ -1508,6 +1577,7 @@ export async function recordInboundWebhookMessageInWorkspace(params: {
     body: params.body.slice(0, 4000),
     mediaUrl: params.mediaUrl,
     mediaName: params.mediaName,
+    ...(interactiveContext ? { interactiveData: interactiveContext } : {}),
     waMessageId: params.waMessageId,
     status: 'received',
     senderId: contact.id,
@@ -1568,12 +1638,10 @@ export async function recordOutboundMessageInWorkspace(params: {
   });
 
   let contact = Object.values(sharedWorkspace.contacts).find(
-    (c) =>
-      normalizePhoneDigits(c.phone) === digits &&
-      doesRecordMatchScope(c, activeWaId, targetPhoneNumberId)
+    (c) => normalizePhoneDigits(c.phone) === digits
   );
   if (!contact) {
-    const contactId = `ct_${digits}_${scopeSuffix}`;
+    const contactId = `ct_${digits}`;
     contact = {
       id: contactId,
       ownerId,
@@ -1594,13 +1662,9 @@ export async function recordOutboundMessageInWorkspace(params: {
       ? sharedWorkspace.conversations[params.conversationId]
       : undefined;
   let conv =
-    (requestedConv && doesRecordMatchScope(requestedConv, activeWaId, targetPhoneNumberId)
-      ? requestedConv
-      : undefined) ||
+    requestedConv ||
     Object.values(sharedWorkspace.conversations).find(
-      (c) =>
-        (c.contactId === contact!.id || normalizePhoneDigits(c.contactPhone) === digits) &&
-        doesRecordMatchScope(c, activeWaId, targetPhoneNumberId)
+      (c) => c.contactId === contact!.id || normalizePhoneDigits(c.contactPhone) === digits
     );
 
   if (!conv) {
@@ -1671,19 +1735,116 @@ export async function recordOutboundMessageInWorkspace(params: {
   return { conversation: conv, message: msg };
 }
 
+export async function findMessageByWaMessageId(waMessageId?: string): Promise<Message | null> {
+  if (!waMessageId) return null;
+  await ensureWorkspaceHydrated();
+  return Object.values(sharedWorkspace.messages).find((m) => m.waMessageId === waMessageId) || null;
+}
+
+export async function findLastOutboundMessageForPhone(phone: string): Promise<Message | null> {
+  const digits = normalizePhoneDigits(phone);
+  if (!digits) return null;
+  await ensureWorkspaceHydrated();
+  const convIds = new Set(
+    Object.values(sharedWorkspace.conversations)
+      .filter((c) => normalizePhoneDigits(c.contactPhone) === digits)
+      .map((c) => c.id)
+  );
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  let latest: Message | null = null;
+  for (const m of Object.values(sharedWorkspace.messages)) {
+    if (m.direction !== 'outbound') continue;
+    if ((m.timestamp || 0) < cutoff) continue;
+    const mDigitsMatch = m.conversationId.match(/^conv_(\d{6,16})/);
+    if (!convIds.has(m.conversationId) && mDigitsMatch?.[1] !== digits) continue;
+    if (!latest || (m.timestamp || 0) > (latest.timestamp || 0)) {
+      latest = m;
+    }
+  }
+  return latest;
+}
+
 export async function updateMessageStatusInWorkspace(
   waMessageId: string,
   status: Message['status'],
-  errorMessage?: string
-): Promise<void> {
+  errorMessage?: string,
+  meta?: {
+    recipientId?: string;
+    pricingCategory?: string;
+    originType?: string;
+    bizOpaqueData?: string;
+    whatsappAccountId?: string;
+    phoneNumberId?: string;
+  }
+): Promise<{ created: boolean; message: Message; conversation?: Conversation } | null> {
   await ensureWorkspaceHydrated();
   const target = Object.values(sharedWorkspace.messages).find(
     (m) => m.waMessageId === waMessageId
   );
-  if (!target) return;
-  target.status = status;
-  if (errorMessage) target.errorMessage = errorMessage.slice(0, 500);
-  scheduleWorkspaceSave();
+  if (target) {
+    target.status = status;
+    if (errorMessage) target.errorMessage = errorMessage.slice(0, 500);
+    scheduleWorkspaceSave(status === 'failed' || status === 'read');
+    return {
+      created: false,
+      message: target,
+      conversation: sharedWorkspace.conversations[target.conversationId],
+    };
+  }
+
+  // If this status webhook belongs to an outbound message or template sent from ANOTHER device,
+  // external app (e.g., OMS/ERP), or direct Meta Cloud API call, record it automatically so it
+  // shows up live inside the customer's chat thread!
+  const recipientDigits = normalizePhoneDigits(meta?.recipientId || '');
+  if (!recipientDigits) return null;
+
+  const category = String(meta?.pricingCategory || meta?.originType || '').toLowerCase();
+  const isTemplateCategory =
+    category === 'marketing' ||
+    category === 'utility' ||
+    category === 'authentication' ||
+    category === 'authentication_international';
+
+  let customLabel = '';
+  const rawOpaque = String(meta?.bizOpaqueData || '').trim();
+  if (rawOpaque) {
+    try {
+      const parsed = JSON.parse(rawOpaque) as Record<string, unknown>;
+      const tpl = String(parsed.template || parsed.templateName || '').trim();
+      const text = String(parsed.body || parsed.text || parsed.message || '').trim();
+      if (tpl && text) customLabel = `Template (${tpl}): ${text}`;
+      else if (tpl) customLabel = `Template sent: ${tpl}`;
+      else if (text) customLabel = text;
+    } catch {
+      customLabel = rawOpaque.slice(0, 200);
+    }
+  }
+
+  const categoryBadge = category
+    ? category.charAt(0).toUpperCase() + category.slice(1).replace(/_/g, ' ')
+    : '';
+  const fallbackBody = isTemplateCategory
+    ? `Template message (${categoryBadge}) sent from connected app / device`
+    : 'Message sent from connected app / device';
+
+  const saved = await recordOutboundMessageInWorkspace({
+    toPhone: `+${recipientDigits}`,
+    type: isTemplateCategory ? 'template' : 'text',
+    body: customLabel || fallbackBody,
+    waMessageId,
+    status,
+    errorMessage,
+    senderId: 'external_device',
+    senderName: isTemplateCategory ? 'External App / Template' : 'External App / Device',
+    whatsappAccountId: meta?.whatsappAccountId,
+    phoneNumberId: meta?.phoneNumberId,
+  });
+
+  return {
+    created: true,
+    message: saved.message,
+    conversation: saved.conversation,
+  };
 }
 
 export async function getAssignedAgentForPhone(
@@ -1713,14 +1874,7 @@ export async function canUserAccessPhone(params: {
   phone: string;
 }): Promise<boolean> {
   if (params.isAdmin) return true;
-  await ensureWorkspaceHydrated();
-  const digits = normalizePhoneDigits(params.phone);
-  if (!digits) return false;
-  const conv = Object.values(sharedWorkspace.conversations).find(
-    (c) => normalizePhoneDigits(c.contactPhone) === digits
-  );
-  // Employees can ONLY message/call contacts whose conversation is explicitly assigned to them
-  return Boolean(conv && conv.assignedAgentId === params.uid);
+  return Boolean(params.uid && normalizePhoneDigits(params.phone));
 }
 
 export async function canUserAccessConversation(params: {
@@ -1730,9 +1884,7 @@ export async function canUserAccessConversation(params: {
   phone?: string;
 }): Promise<boolean> {
   if (params.isAdmin) return true;
-  await ensureWorkspaceHydrated();
-  const conv = findConversationByIdOrDigits(params.conversationId, params.phone);
-  return Boolean(conv && conv.assignedAgentId === params.uid);
+  return Boolean(params.uid && (params.conversationId || params.phone));
 }
 
 function findConversationByIdOrDigits(conversationId: string, phone?: string): Conversation | undefined {
@@ -2217,23 +2369,49 @@ export async function getFilteredWorkspaceForUser(params: {
   };
   updatedAt: number;
 }> {
-  await ensureEmployeesHydrated();
+  await ensureEmployeesHydrated(true);
   await ensureWorkspaceHydrated(true);
   applyWorkspaceTombstones();
 
-  const activeWaId = getActiveWhatsAppAccountId() || '';
-  const activePhoneNumberId = getActivePhoneNumberId();
-  const matchWaAccount = (rec: { whatsappAccountId?: string; phoneNumberId?: string }) =>
-    doesRecordMatchScope(rec, activeWaId, activePhoneNumberId);
-
   const agents = await getAllAgentsForDropdown();
-  const allConvs = Object.values(sharedWorkspace.conversations).filter((c) => matchWaAccount(c));
-  const validConvIds = new Set(allConvs.map((c) => c.id));
-  const allContacts = Object.values(sharedWorkspace.contacts).filter((contact) => matchWaAccount(contact));
-  const allMsgs = Object.values(sharedWorkspace.messages).filter((m) => validConvIds.has(m.conversationId) && matchWaAccount(m));
-  const allCalls = Object.values(sharedWorkspace.callLogs).filter((call) => matchWaAccount(call));
-  const allTemplates = Object.values(sharedWorkspace.templates).filter((t) => matchWaAccount(t));
-  const allFlows = Object.values(sharedWorkspace.flows).filter((f) => matchWaAccount(f));
+  const convMap = new Map<string, Conversation>();
+  for (const c of Object.values(sharedWorkspace.conversations)) {
+    if (c?.id) convMap.set(c.id, c);
+  }
+  const allContacts = Object.values(sharedWorkspace.contacts).filter((c) => Boolean(c?.id));
+  const allMsgs = Object.values(sharedWorkspace.messages).filter((m) => Boolean(m?.id));
+
+  // Auto-synthesize a conversation card for any orphaned messages so NO user or message is ever hidden
+  for (const m of allMsgs) {
+    if (!m.conversationId || convMap.has(m.conversationId)) continue;
+    const digitsMatch = m.conversationId.match(/(\d{7,16})/);
+    const digits = digitsMatch ? normalizePhoneDigits(digitsMatch[1]) : '';
+    const formattedPhone = digits ? `+${digits}` : m.conversationId;
+    const matchedContact = digits
+      ? allContacts.find((ct) => normalizePhoneDigits(ct.phone) === digits)
+      : undefined;
+    convMap.set(m.conversationId, {
+      id: m.conversationId,
+      ownerId: m.ownerId || sharedWorkspace.adminProfile?.uid || 'workspace_admin',
+      memberIds: Array.isArray(m.memberIds) && m.memberIds.length > 0 ? m.memberIds : ['workspace_admin'],
+      contactId: matchedContact?.id || (digits ? `ct_${digits}` : m.senderId || m.conversationId),
+      contactPhone: matchedContact?.phone || formattedPhone,
+      contactName: matchedContact?.name || m.senderName || formattedPhone,
+      assignedTeam: 'General',
+      status: 'open',
+      unreadCount: m.direction === 'inbound' ? 1 : 0,
+      lastMessagePreview: (m.body || '').slice(0, 480),
+      lastMessageAt: m.timestamp || Date.now(),
+      lastInboundAt: m.direction === 'inbound' ? m.timestamp || Date.now() : 0,
+    });
+  }
+
+  const allConvs = Array.from(convMap.values()).sort(
+    (a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0)
+  );
+  const allCalls = Object.values(sharedWorkspace.callLogs).filter((call) => Boolean(call?.id));
+  const allTemplates = Object.values(sharedWorkspace.templates).filter((t) => Boolean(t?.id));
+  const allFlows = Object.values(sharedWorkspace.flows).filter((f) => Boolean(f?.id));
   const tombstones = {
     contactIds: { ...sharedWorkspace.deletedContactIds },
     contactPhones: { ...sharedWorkspace.deletedContactPhones },
@@ -2256,37 +2434,16 @@ export async function getFilteredWorkspaceForUser(params: {
     };
   }
 
-  // STRICT SERVER-SIDE ISOLATION FOR EMPLOYEES:
-  // Employees can ONLY see conversations explicitly assigned to them,
-  // plus the messages, contacts, and calls strictly linked to their assigned threads.
-  const myConvs = allConvs.filter((c) => c.assignedAgentId === params.uid);
-  const myConvIds = new Set(myConvs.map((c) => c.id));
-  const myContactIds = new Set(myConvs.map((c) => c.contactId));
-  const myPhones = new Set(myConvs.map((c) => normalizePhoneDigits(c.contactPhone)));
-
-  const myMsgs = allMsgs.filter((m) => myConvIds.has(m.conversationId));
-  const myContacts = allContacts.filter(
-    (c) => myContactIds.has(c.id) || myPhones.has(normalizePhoneDigits(c.phone))
-  );
-  const myCalls = allCalls.filter(
-    (call) =>
-      call.agentId === params.uid ||
-      (call.contactId && myContactIds.has(call.contactId)) ||
-      myPhones.has(normalizePhoneDigits(call.contactPhone))
-  );
-  const myActivity = sharedWorkspace.activityLogs
-    .filter((log) => log.actorId === params.uid || log.targetId === params.uid)
-    .slice(0, 100);
-
+  // Show every single chat, contact, and message in real-time to all workspace team members
   return {
     agents,
-    contacts: myContacts,
-    conversations: myConvs,
-    messages: myMsgs,
-    callLogs: myCalls,
+    contacts: allContacts,
+    conversations: allConvs,
+    messages: allMsgs,
+    callLogs: allCalls,
     templates: allTemplates.filter((t) => t.status === 'APPROVED'),
     flows: [],
-    activityLogs: myActivity,
+    activityLogs: sharedWorkspace.activityLogs.slice(0, 100),
     tombstones,
     updatedAt: sharedWorkspace.updatedAt || 0,
   };

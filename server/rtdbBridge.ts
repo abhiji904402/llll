@@ -181,3 +181,233 @@ export async function loadActiveFlowFromRtdb<T>(): Promise<T | null> {
     return null;
   }
 }
+
+/**
+ * Persistent Firebase Realtime Database storage for Webhook Hub connected apps and dispatch logs.
+ * Ensures connected app webhooks survive Cloud Run restarts, cold starts, and multi-instance scaling.
+ */
+export async function loadWebhookHubAppsFromRtdb<T>(): Promise<{
+  ok: boolean;
+  data: Record<string, T> | T[] | null;
+}> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return { ok: false, data: null };
+
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/apps.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!resp.ok) return { ok: false, data: null };
+    const data = (await resp.json()) as Record<string, T> | T[] | null;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, data: null };
+  }
+}
+
+export async function saveWebhookHubAppToRtdb<T>(appId: string, appData: T): Promise<boolean> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return false;
+
+  const safeId = sanitizeKey(appId);
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/apps/${encodeURIComponent(safeId)}.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(endpoint, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(appData),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function saveAllWebhookHubAppsToRtdb<T>(
+  appsMap: Record<string, T>
+): Promise<boolean> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return false;
+
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/apps.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(endpoint, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(appsMap),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteWebhookHubAppFromRtdb(appId: string): Promise<boolean> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return false;
+
+  const safeId = sanitizeKey(appId);
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/apps/${encodeURIComponent(safeId)}.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(endpoint, {
+      method: 'DELETE',
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadWebhookHubLogsFromRtdb<T>(): Promise<{
+  ok: boolean;
+  data: Record<string, T> | T[] | null;
+}> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return { ok: false, data: null };
+
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/logs.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!resp.ok) return { ok: false, data: null };
+    const data = (await resp.json()) as Record<string, T> | T[] | null;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, data: null };
+  }
+}
+
+export async function saveWebhookHubLogsToRtdb<T>(logs: T[]): Promise<boolean> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return false;
+
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/logs.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(endpoint, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(logs.slice(0, 100)),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function getWebhookHubPulseFromRtdb(): Promise<number | null> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return null;
+
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/updatedAt.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    const resp = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!resp.ok) return null;
+    const val = await resp.json();
+    return typeof val === 'number' && Number.isFinite(val) ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function touchWebhookHubPulseInRtdb(ts = Date.now()): Promise<void> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return;
+
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/updatedAt.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    await fetch(endpoint, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(ts),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+  } catch {
+    // Non-blocking pulse update
+  }
+}
+
+export async function loadWebhookHubEventsFromRtdb<T>(): Promise<{
+  ok: boolean;
+  data: Record<string, T> | T[] | null;
+}> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return { ok: false, data: null };
+
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/liveEvents.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!resp.ok) return { ok: false, data: null };
+    const data = (await resp.json()) as Record<string, T> | T[] | null;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, data: null };
+  }
+}
+
+export async function saveWebhookHubEventsToRtdb<T>(events: T[]): Promise<boolean> {
+  const baseUrl = getRtdbBaseUrl();
+  if (!baseUrl) return false;
+
+  const endpoint = `${baseUrl}/voxcloud/webhookHub/liveEvents.json`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(endpoint, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(events.slice(0, 120)),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+

@@ -140,6 +140,9 @@ export interface InteractivePayload {
   rows?: { id: string; title: string; description?: string }[];
   selectedOptionId?: string;
   selectedOptionTitle?: string;
+  replyToMessageId?: string;
+  replyToBody?: string;
+  replyToSender?: string;
 }
 
 export interface Message {
