@@ -3966,6 +3966,21 @@ app.post('/api/whatsapp/send', requireFirebaseAuth, async (req: Request, res: Re
       return;
     }
 
+    const rawBodyCheck = typeof payload.body === 'string' ? payload.body : '';
+    if (
+      rawBodyCheck.includes('Meta status webhook does not include message text') ||
+      rawBodyCheck.startsWith('External API Template (') ||
+      rawBodyCheck.startsWith('External API Message —') ||
+      rawBodyCheck.startsWith('Message sent from connected app')
+    ) {
+      res.status(400).json({
+        ok: false,
+        error:
+          'Blocked internal status placeholder from being sent to customer. Please resend from the original connected app or compose a real message.',
+      });
+      return;
+    }
+
     // Strict RBAC: Employees can only message customers whose conversation is assigned to them
     if (req.user && !req.user.isAdmin) {
       const allowed = await canUserAccessPhone({

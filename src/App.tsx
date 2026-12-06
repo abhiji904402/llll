@@ -3692,7 +3692,22 @@ export default function App() {
 
   const handleRetryMessage = async (msg: Message, conversation: Conversation): Promise<void> => {
     if (!isAuthenticated) return;
+    const isExternalPlaceholder =
+      msg.senderId === 'external_device' ||
+      msg.body.includes('Meta status webhook does not include message text') ||
+      msg.body.startsWith('External API ') ||
+      msg.body.startsWith('Message sent from connected app');
+    if (isExternalPlaceholder) {
+      showToast(
+        'Cannot retry from VoxCloud because Meta did not share the original text. Retry this message from your connected app (OMS/Shopify).',
+        'error'
+      );
+      return;
+    }
+
     const retryType = msg.type === 'call_log' ? 'text' : msg.type;
+    const tplMatch = msg.body.match(/^\[Template:\s*([^\]]+)\]/);
+    const parsedTemplateName = tplMatch ? tplMatch[1].trim() : undefined;
     try {
       const res = await apiFetch<{ waMessageId?: string; mode?: string }>('/api/whatsapp/send', {
         method: 'POST',
@@ -3705,7 +3720,7 @@ export default function App() {
           mediaUrl: msg.mediaUrl,
           mediaName: msg.mediaName,
           interactive: msg.interactiveData,
-          templateName: retryType === 'template' ? 'hello_world' : undefined,
+          templateName: retryType === 'template' ? parsedTemplateName : undefined,
           templateLanguage: retryType === 'template' ? 'en_US' : undefined,
           lastInboundAt: conversation.lastInboundAt,
         }),

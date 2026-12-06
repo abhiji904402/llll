@@ -1190,7 +1190,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                                 {msg.errorMessage}
                               </p>
                             )}
-                            {isOutbound && (
+                            {isOutbound && !isGenericExternalPlaceholder ? (
                               <button
                                 type="button"
                                 disabled={retryingMsgId === msg.id}
@@ -1202,7 +1202,11 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                                 />
                                 {retryingMsgId === msg.id ? 'Retrying...' : 'Retry Send'}
                               </button>
-                            )}
+                            ) : isGenericExternalPlaceholder ? (
+                              <p className="text-[10px] text-red-700/90 dark:text-rose-300/90">
+                                Retry from {placeholderAppLabel} directly (original message text was not sent through VoxCloud).
+                              </p>
+                            ) : null}
                           </div>
                         )}
 
