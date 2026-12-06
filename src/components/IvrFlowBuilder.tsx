@@ -52,20 +52,20 @@ const NODE_META: Record<
 > = {
   trigger: {
     title: 'Keyword Trigger',
-    accent: 'text-sky-700',
-    chipBg: 'bg-sky-100 text-sky-700',
+    accent: 'text-sky-700 dark:text-sky-300',
+    chipBg: 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300',
     dotColor: '#0284C7',
   },
   business_hours: {
     title: 'Business Hours',
-    accent: 'text-amber-700',
-    chipBg: 'bg-amber-100 text-amber-700',
+    accent: 'text-amber-700 dark:text-amber-400',
+    chipBg: 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400',
     dotColor: '#D97706',
   },
   interactive_buttons: {
     title: 'Reply Buttons (3)',
-    accent: 'text-sky-700',
-    chipBg: 'bg-sky-100 text-sky-700',
+    accent: 'text-sky-700 dark:text-sky-300',
+    chipBg: 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300',
     dotColor: '#0EA5E9',
   },
   interactive_list: {
@@ -76,20 +76,20 @@ const NODE_META: Record<
   },
   send_document: {
     title: 'Send PDF Catalog',
-    accent: 'text-emerald-700',
-    chipBg: 'bg-emerald-100 text-emerald-700',
+    accent: 'text-emerald-700 dark:text-emerald-300',
+    chipBg: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300',
     dotColor: '#059669',
   },
   route_team: {
     title: 'Route to Team',
-    accent: 'text-indigo-700',
-    chipBg: 'bg-indigo-100 text-indigo-700',
+    accent: 'text-indigo-700 dark:text-indigo-300',
+    chipBg: 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300',
     dotColor: '#4F46E5',
   },
   send_text: {
     title: 'Send Text Reply',
-    accent: 'text-slate-700',
-    chipBg: 'bg-slate-100 text-slate-700',
+    accent: 'text-slate-700 dark:text-slate-300',
+    chipBg: 'bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300',
     dotColor: '#475569',
   },
 };
@@ -371,7 +371,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
   if (!draft) {
     return (
       <div className="card-3d rounded-2xl p-10 text-center">
-        <p className="text-sm font-semibold text-slate-800">Loading Visual IVR Canvas...</p>
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Loading Visual IVR Canvas...</p>
       </div>
     );
   }
@@ -785,18 +785,18 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
   const renderNodeIcon = (kind: FlowNodeKind): React.ReactNode => {
     switch (kind) {
       case 'business_hours':
-        return <Clock className="w-3.5 h-3.5 text-amber-600" />;
+        return <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />;
       case 'interactive_buttons':
       case 'interactive_list':
-        return <ListChecks className="w-3.5 h-3.5 text-sky-600" />;
+        return <ListChecks className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />;
       case 'send_document':
-        return <FileText className="w-3.5 h-3.5 text-emerald-600" />;
+        return <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />;
       case 'route_team':
-        return <Users className="w-3.5 h-3.5 text-indigo-600" />;
+        return <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />;
       case 'send_text':
-        return <MessageSquare className="w-3.5 h-3.5 text-slate-600" />;
+        return <MessageSquare className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />;
       default:
-        return <GitBranch className="w-3.5 h-3.5 text-sky-600" />;
+        return <GitBranch className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />;
     }
   };
 
@@ -830,7 +830,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
 
   const wrapperClass =
     subTab === 'canvas' && isFullscreen
-      ? 'fixed inset-0 z-50 bg-[#F4F8FC] flex flex-col p-2.5 sm:p-3 gap-2.5'
+      ? 'fixed inset-0 z-50 bg-[#F4F8FC] dark:bg-[#0B1222] flex flex-col p-2.5 sm:p-3 gap-2.5'
       : 'h-full flex flex-col gap-3';
 
   return (
@@ -842,13 +842,13 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
             type="text"
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            className="text-sm font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-[#DCE6F2] focus:border-sky-500 focus:outline-none py-0.5 max-w-[200px] sm:max-w-[260px]"
+            className="text-sm font-bold text-slate-900 dark:text-slate-100 bg-transparent border-b border-transparent hover:border-[#DCE6F2] focus:border-sky-500 focus:outline-none py-0.5 max-w-[200px] sm:max-w-[260px]"
           />
           <button
             type="button"
             onClick={() => setDraft({ ...draft, enabled: !draft.enabled })}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl cursor-pointer whitespace-nowrap ${
-              draft.enabled ? 'btn-4d-emerald' : 'btn-4d-white text-slate-500'
+              draft.enabled ? 'btn-4d-emerald' : 'btn-4d-white text-slate-500 dark:text-slate-400'
             }`}
           >
             <Power className="w-3 h-3" />
@@ -888,7 +888,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
               <button
                 type="button"
                 onClick={() => void handleTestWithCurrentDraft(draft.triggerKeywords[0] || 'hi')}
-                className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap"
+                className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-3.5 h-3.5" />
                 Test Trigger
@@ -897,7 +897,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
               <button
                 type="button"
                 onClick={() => setIsFullscreen((prev) => !prev)}
-                className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 rounded-xl cursor-pointer whitespace-nowrap"
+                className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 rounded-xl cursor-pointer whitespace-nowrap"
                 title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Expand Unlimited Fullscreen Canvas'}
               >
                 {isFullscreen ? (
@@ -946,7 +946,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
           onPointerMove={handleCanvasPointerMove}
           onPointerUp={handleCanvasPointerUp}
           onPointerCancel={handleCanvasPointerUp}
-          className={`relative flex-1 min-h-[540px] w-full rounded-2xl border border-[#D4E2F2] bg-[#F8FBFF] overflow-hidden select-none touch-none shadow-[inset_0_2px_12px_rgba(15,23,42,0.04)] animate-tab-enter ${
+          className={`relative flex-1 min-h-[540px] w-full rounded-2xl border border-[#D4E2F2] dark:border-slate-800 bg-[#F8FBFF] dark:bg-[#070B14] overflow-hidden select-none touch-none shadow-[inset_0_2px_12px_rgba(15,23,42,0.04)] dark:shadow-[inset_0_3px_14px_rgba(0,0,0,0.65)] animate-tab-enter ${
             isPanning ? 'cursor-grabbing' : connectFromId ? 'cursor-crosshair' : 'cursor-grab'
           }`}
           style={{
@@ -961,23 +961,23 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
           {/* Floating Top-Left Add Node Palette */}
           <div
             data-canvas-ui="true"
-            className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 bg-white/92 backdrop-blur-md border border-[#D7E4F3] rounded-2xl p-1.5 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.16)] max-w-[calc(100%-24px)]"
+            className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 bg-white/92 dark:bg-[#11192A]/92 backdrop-blur-md border border-[#D7E4F3] dark:border-slate-700/80 rounded-2xl p-1.5 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.16)] max-w-[calc(100%-24px)]"
           >
-            <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 hidden sm:inline">
+            <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 hidden sm:inline">
               Add Node
             </span>
             <button
               type="button"
               onClick={() => handleAddNode('interactive_buttons')}
-              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5 text-sky-600" />
+              <Plus className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               Buttons
             </button>
             <button
               type="button"
               onClick={() => handleAddNode('interactive_list')}
-              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5 text-cyan-600" />
               List Menu
@@ -985,25 +985,25 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
             <button
               type="button"
               onClick={() => handleAddNode('send_text')}
-              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5 text-slate-600" />
+              <Plus className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
               Text Reply
             </button>
             <button
               type="button"
               onClick={() => handleAddNode('send_document')}
-              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5 text-emerald-600" />
+              <Plus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               PDF Catalog
             </button>
             <button
               type="button"
               onClick={() => handleAddNode('route_team')}
-              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5 text-indigo-600" />
+              <Plus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
               Route Team
             </button>
 
@@ -1164,15 +1164,15 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                   }}
                   className={`absolute top-0 left-0 rounded-2xl cursor-grab active:cursor-grabbing transition-shadow ${
                     isConnectSource
-                      ? 'bg-sky-50 border-2 border-sky-500 shadow-[0_0_0_4px_rgba(14,165,233,0.22)] z-20'
+                      ? 'bg-sky-50 dark:bg-sky-950/45 border-2 border-sky-500 shadow-[0_0_0_4px_rgba(14,165,233,0.22)] z-20'
                       : isSelected
-                      ? 'bg-gradient-to-b from-white to-[#F2F9FF] border-2 border-sky-500 shadow-[inset_0_1.5px_0_#fff,0_6px_0_#B9DDFB,0_18px_32px_-12px_rgba(2,132,199,0.35)] z-10'
-                      : 'card-3d hover:border-sky-300'
+                      ? 'bg-gradient-to-b from-white dark:from-[#162036] to-[#F2F9FF] border-2 border-sky-500 shadow-[inset_0_1.5px_0_#fff,0_6px_0_#B9DDFB,0_18px_32px_-12px_rgba(2,132,199,0.35)] z-10'
+                      : 'card-3d hover:border-sky-300 dark:hover:border-sky-500/50'
                   }`}
                 >
                   {/* Left Input Anchor Dot */}
                   <span
-                    className="absolute -left-2 top-[40px] w-3.5 h-3.5 rounded-full bg-white border-2 border-sky-500 shadow-sm pointer-events-none"
+                    className="absolute -left-2 top-[40px] w-3.5 h-3.5 rounded-full bg-white dark:bg-[#11192A] border-2 border-sky-500 shadow-sm pointer-events-none"
                     aria-hidden="true"
                   />
                   {/* Right Output Anchor Button */}
@@ -1189,10 +1189,10 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                     <Plus className="w-3 h-3" />
                   </button>
 
-                  <div className="px-3 py-2 border-b border-[#E6EDF6] flex items-center justify-between gap-1.5 bg-white/90 rounded-t-2xl">
+                  <div className="px-3 py-2 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between gap-1.5 bg-white/90 dark:bg-[#11192A]/90 rounded-t-2xl">
                     <div className="flex items-center gap-1.5 min-w-0">
                       {renderNodeIcon(node.kind)}
-                      <span className="text-xs font-bold text-slate-900 truncate">
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                         {node.label}
                       </span>
                     </div>
@@ -1204,7 +1204,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                           setConnectFromId(node.id);
                           setConnectCursorWorld({ x: node.x + NODE_WIDTH + 60, y: node.y + 46 });
                         }}
-                        className="btn-4d-icon p-1 text-slate-500 hover:text-sky-700 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-1 text-slate-500 dark:text-slate-400 hover:text-sky-700 dark:hover:text-sky-300 rounded-lg cursor-pointer"
                         title="Connect to another node"
                       >
                         <Link2 className="w-3.5 h-3.5" />
@@ -1213,7 +1213,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                         type="button"
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={() => handleDuplicateNode(node)}
-                        className="btn-4d-icon p-1 text-slate-500 hover:text-indigo-600 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-1 text-slate-500 dark:text-slate-400 hover:text-indigo-600 rounded-lg cursor-pointer"
                         title="Duplicate node"
                       >
                         <Copy className="w-3 h-3" />
@@ -1221,39 +1221,39 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                     </div>
                   </div>
 
-                  <div className="p-3 text-[11px] text-slate-600 space-y-1">
+                  <div className="p-3 text-[11px] text-slate-600 dark:text-slate-400 space-y-1">
                     {node.kind === 'trigger' && (
-                      <p className="font-mono text-slate-700 truncate">
+                      <p className="font-mono text-slate-700 dark:text-slate-300 truncate">
                         {(node.config.keywords || draft.triggerKeywords).join(', ')}
                       </p>
                     )}
                     {node.kind === 'business_hours' && (
-                      <p className="font-mono tabular-nums text-amber-800">
+                      <p className="font-mono tabular-nums text-amber-800 dark:text-amber-300">
                         {draft.businessHours.startHour} – {draft.businessHours.endHour}{' '}
                         {draft.businessHours.enabled ? '(Active)' : '(Always Open)'}
                       </p>
                     )}
                     {node.kind === 'interactive_buttons' && (
                       <div className="space-y-1">
-                        <p className="line-clamp-2 text-slate-600">{node.config.bodyText}</p>
-                        <p className="text-[10px] font-semibold text-sky-700 truncate">
+                        <p className="line-clamp-2 text-slate-600 dark:text-slate-400">{node.config.bodyText}</p>
+                        <p className="text-[10px] font-semibold text-sky-700 dark:text-sky-300 truncate">
                           {(node.config.buttons || []).map((b) => b.title).join(' · ')}
                         </p>
                       </div>
                     )}
                     {node.kind === 'interactive_list' && (
-                      <p className="line-clamp-2 text-slate-600">
+                      <p className="line-clamp-2 text-slate-600 dark:text-slate-400">
                         {node.config.listButtonText || 'Menu'} ({node.config.listRows?.length || 0}{' '}
                         options)
                       </p>
                     )}
                     {node.kind === 'send_document' && (
-                      <p className="font-mono text-emerald-700 truncate">
+                      <p className="font-mono text-emerald-700 dark:text-emerald-300 truncate">
                         {node.config.documentName || 'Catalog.pdf'}
                       </p>
                     )}
                     {node.kind === 'route_team' && (
-                      <p className="font-semibold text-indigo-700">
+                      <p className="font-semibold text-indigo-700 dark:text-indigo-300">
                         Assign to {node.config.targetTeam || 'Sales'} Team
                       </p>
                     )}
@@ -1269,12 +1269,12 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
           {/* Floating Bottom-Left Infinite Canvas Controls Dock */}
           <div
             data-canvas-ui="true"
-            className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1 bg-white/92 backdrop-blur-md border border-[#D7E4F3] rounded-2xl p-1.5 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.18)]"
+            className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1 bg-white/92 dark:bg-[#11192A]/92 backdrop-blur-md border border-[#D7E4F3] dark:border-slate-700/80 rounded-2xl p-1.5 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.18)]"
           >
             <button
               type="button"
               onClick={() => zoomAtCenter(1 / 1.18)}
-              className="btn-4d-icon p-1.5 text-slate-700 hover:text-sky-700 rounded-xl cursor-pointer"
+              className="btn-4d-icon p-1.5 text-slate-700 dark:text-slate-300 hover:text-sky-700 dark:hover:text-sky-300 rounded-xl cursor-pointer"
               title="Zoom Out (-)"
             >
               <ZoomOut className="w-3.5 h-3.5" />
@@ -1282,7 +1282,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
             <button
               type="button"
               onClick={resetZoom100}
-              className="px-2 py-1 text-[11px] font-mono font-bold tabular-nums text-slate-700 hover:text-sky-700 rounded-lg cursor-pointer min-w-[46px] text-center"
+              className="px-2 py-1 text-[11px] font-mono font-bold tabular-nums text-slate-700 dark:text-slate-300 hover:text-sky-700 dark:hover:text-sky-300 rounded-lg cursor-pointer min-w-[46px] text-center"
               title="Reset zoom to 100%"
             >
               {Math.round(camera.zoom * 100)}%
@@ -1290,7 +1290,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
             <button
               type="button"
               onClick={() => zoomAtCenter(1.18)}
-              className="btn-4d-icon p-1.5 text-slate-700 hover:text-sky-700 rounded-xl cursor-pointer"
+              className="btn-4d-icon p-1.5 text-slate-700 dark:text-slate-300 hover:text-sky-700 dark:hover:text-sky-300 rounded-xl cursor-pointer"
               title="Zoom In (+)"
             >
               <ZoomIn className="w-3.5 h-3.5" />
@@ -1301,7 +1301,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
             <button
               type="button"
               onClick={() => fitAllNodes()}
-              className="btn-4d-icon inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700 hover:text-sky-700 rounded-xl cursor-pointer"
+              className="btn-4d-icon inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:text-sky-700 dark:hover:text-sky-300 rounded-xl cursor-pointer"
               title="Fit all nodes in view (0)"
             >
               <LocateFixed className="w-3.5 h-3.5" />
@@ -1311,7 +1311,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
             <button
               type="button"
               onClick={handleAutoArrange}
-              className="btn-4d-icon inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700 hover:text-indigo-700 rounded-xl cursor-pointer"
+              className="btn-4d-icon inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:text-indigo-700 rounded-xl cursor-pointer"
               title="Auto-arrange flow layout"
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -1323,8 +1323,8 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
               onClick={() => setSnapToGrid((prev) => !prev)}
               className={`inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold rounded-xl cursor-pointer border transition-colors ${
                 snapToGrid
-                  ? 'bg-sky-50 text-sky-700 border-sky-200'
-                  : 'bg-white text-slate-500 border-transparent hover:bg-slate-50'
+                  ? 'bg-sky-50 dark:bg-sky-950/45 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/35'
+                  : 'bg-white dark:bg-[#11192A] text-slate-500 dark:text-slate-400 border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60'
               }`}
               title="Toggle snap-to-grid"
             >
@@ -1337,15 +1337,15 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
               onClick={() => setShowMinimap((prev) => !prev)}
               className={`hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold rounded-xl cursor-pointer border transition-colors ${
                 showMinimap
-                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                  : 'bg-white text-slate-500 border-transparent hover:bg-slate-50'
+                  ? 'bg-indigo-50 dark:bg-indigo-950/45 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/40'
+                  : 'bg-white dark:bg-[#11192A] text-slate-500 dark:text-slate-400 border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60'
               }`}
               title="Toggle Mini-Map"
             >
               <MapIcon className="w-3.5 h-3.5" />
             </button>
 
-            <span className="hidden xl:inline-block px-2 text-[10px] font-mono tabular-nums text-slate-400">
+            <span className="hidden xl:inline-block px-2 text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
               X:{centerWorldCoords.x} Y:{centerWorldCoords.y} · {draft.nodes.length} nodes
             </span>
           </div>
@@ -1354,13 +1354,13 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
           {showMinimap && !inspectorOpen && (
             <div
               data-canvas-ui="true"
-              className="hidden sm:block absolute bottom-3 right-3 z-20 bg-white/92 backdrop-blur-md border border-[#D7E4F3] rounded-2xl p-2 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.16)]"
+              className="hidden sm:block absolute bottom-3 right-3 z-20 bg-white/92 dark:bg-[#11192A]/92 backdrop-blur-md border border-[#D7E4F3] dark:border-slate-700/80 rounded-2xl p-2 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.16)]"
             >
               <div className="flex items-center justify-between mb-1 px-0.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   Infinite Map
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">Click to jump</span>
+                <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">Click to jump</span>
               </div>
               <svg
                 width={176}
@@ -1420,12 +1420,12 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
             <aside
               data-canvas-ui="true"
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute top-3 right-3 bottom-3 z-30 w-[330px] max-w-[calc(100%-24px)] bg-white/96 backdrop-blur-md border border-[#D4E2F2] rounded-2xl p-4 overflow-y-auto space-y-4 shadow-[0_18px_40px_-14px_rgba(15,23,42,0.28)]"
+              className="absolute top-3 right-3 bottom-3 z-30 w-[330px] max-w-[calc(100%-24px)] bg-white/96 dark:bg-[#11192A]/95 backdrop-blur-md border border-[#D4E2F2] dark:border-slate-700/80 rounded-2xl p-4 overflow-y-auto space-y-4 shadow-[0_18px_40px_-14px_rgba(15,23,42,0.28)] dark:shadow-[0_24px_48px_-14px_rgba(0,0,0,0.85)]"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[#E6EDF6]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E6EDF6] dark:border-slate-800/80">
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900">Node Configuration</h3>
-                  <p className="text-xs text-slate-500 truncate">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Node Configuration</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                     {NODE_META[selectedNode.kind].title} · ({selectedNode.x}, {selectedNode.y})
                   </p>
                 </div>
@@ -1433,7 +1433,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDuplicateNode(selectedNode)}
-                    className="btn-4d-icon p-1.5 text-slate-500 hover:text-indigo-600 rounded-lg cursor-pointer"
+                    className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 rounded-lg cursor-pointer"
                     title="Duplicate node"
                   >
                     <Copy className="w-3.5 h-3.5" />
@@ -1442,7 +1442,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteNode(selectedNode.id)}
-                      className="btn-4d-icon p-1.5 text-slate-500 hover:text-red-600 rounded-lg cursor-pointer"
+                      className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-rose-400 rounded-lg cursor-pointer"
                       title="Delete node"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1451,7 +1451,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                   <button
                     type="button"
                     onClick={() => setInspectorOpen(false)}
-                    className="btn-4d-icon p-1.5 text-slate-500 hover:text-slate-900 rounded-lg cursor-pointer"
+                    className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg cursor-pointer"
                     title="Close panel (full canvas)"
                   >
                     <X className="w-4 h-4" />
@@ -1461,7 +1461,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Node Label
                   </label>
                   <input
@@ -1476,7 +1476,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
 
                 {selectedNode.kind === 'trigger' && (
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Trigger Keywords (comma-separated)
                     </label>
                     <input
@@ -1500,7 +1500,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
 
                 {selectedNode.kind === 'business_hours' && (
                   <div className="space-y-3">
-                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                       <input
                         type="checkbox"
                         checked={draft.businessHours.enabled}
@@ -1519,7 +1519,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[11px] text-slate-500 mb-1">Open Time</label>
+                        <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Open Time</label>
                         <input
                           type="time"
                           value={draft.businessHours.startHour}
@@ -1536,7 +1536,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-slate-500 mb-1">Close Time</label>
+                        <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Close Time</label>
                         <input
                           type="time"
                           value={draft.businessHours.endHour}
@@ -1554,7 +1554,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                       </div>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                         Out of Office Auto-Reply
                       </label>
                       <textarea
@@ -1575,7 +1575,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                   selectedNode.kind === 'route_team' ||
                   selectedNode.kind === 'send_text') && (
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Message Body
                     </label>
                     <textarea
@@ -1595,7 +1595,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                 {selectedNode.kind === 'interactive_buttons' && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-medium text-slate-700">
+                      <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
                         Reply Buttons (Meta max 3)
                       </label>
                       {(selectedNode.config.buttons?.length || 0) < 3 && (
@@ -1613,7 +1613,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                               },
                             }))
                           }
-                          className="btn-4d-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer"
+                          className="btn-4d-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer"
                         >
                           + Add Button
                         </button>
@@ -1645,7 +1645,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                 {selectedNode.kind === 'interactive_list' && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-medium text-slate-700">
+                      <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
                         List Menu Rows (Meta max 10)
                       </label>
                       {(selectedNode.config.listRows?.length || 0) < 10 && (
@@ -1663,7 +1663,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                               },
                             }))
                           }
-                          className="btn-4d-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer"
+                          className="btn-4d-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer"
                         >
                           + Add Row
                         </button>
@@ -1695,7 +1695,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                 {selectedNode.kind === 'send_document' && (
                   <div className="space-y-2">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                         PDF Filename
                       </label>
                       <input
@@ -1711,7 +1711,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                         Public HTTPS PDF URL
                       </label>
                       <input
@@ -1731,7 +1731,7 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
 
                 {selectedNode.kind === 'route_team' && (
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Destination Agent Team
                     </label>
                     <select
@@ -1752,10 +1752,10 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                 )}
 
                 {/* Outgoing Edges Management */}
-                <div className="pt-3 border-t border-[#E6EDF6] space-y-2">
-                  <p className="text-xs font-semibold text-slate-700">Connected Transitions</p>
+                <div className="pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80 space-y-2">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Connected Transitions</p>
                   {draft.edges.filter((ed) => ed.source === selectedNode.id).length === 0 ? (
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
                       Click the blue + handle or link icon on any node to connect it to another
                       node.
                     </p>
@@ -1770,14 +1770,14 @@ export const IvrFlowBuilder: React.FC<IvrFlowBuilderProps> = ({
                               key={ed.id}
                               className="well-3d flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs"
                             >
-                              <span className="truncate text-slate-700">
+                              <span className="truncate text-slate-700 dark:text-slate-300">
                                 {ed.conditionLabel ? `${ed.conditionLabel} → ` : '→ '}
                                 <strong>{targetNode?.label || ed.target}</strong>
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteEdge(ed.id)}
-                                className="btn-4d-icon p-1 text-slate-400 hover:text-red-600 rounded-lg cursor-pointer shrink-0"
+                                className="btn-4d-icon p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 rounded-lg cursor-pointer shrink-0"
                                 title="Remove connection"
                               >
                                 <X className="w-3.5 h-3.5" />

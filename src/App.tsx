@@ -31,6 +31,8 @@ import {
   PanelLeftOpen,
   LayoutGrid,
   Webhook,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import {
   auth,
@@ -489,6 +491,23 @@ export default function App() {
   // Shared RBAC Workspace & Team Management State (Express backend)
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
   const [connectedAppNames, setConnectedAppNames] = useState<string[]>([]);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('voxcloud_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem('voxcloud_theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [serverAgents, setServerAgents] = useState<AgentProfile[]>([]);
@@ -4850,12 +4869,14 @@ export default function App() {
 
   if (!authReady || bootstrapping) {
     return (
-      <div className="min-h-screen bg-[#FAFBFD] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F4F7FC] dark:bg-[#070B14] flex items-center justify-center p-6">
         <div className="card-3d rounded-2xl px-8 py-7 text-center space-y-3 animate-modal-pop">
           <div className="w-11 h-11 rounded-xl brand-cube-3d text-white font-bold text-lg flex items-center justify-center mx-auto">
             V
           </div>
-          <p className="text-xs font-semibold text-slate-600">Connecting VoxCloud workspace...</p>
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Connecting VoxCloud workspace...
+          </p>
         </div>
       </div>
     );
@@ -4892,75 +4913,102 @@ export default function App() {
     }
   > = {
     emerald: {
-      activeRow: 'bg-emerald-50/90 border-emerald-200/90 text-emerald-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-emerald-500 to-emerald-600 text-white border-emerald-600 shadow-sm',
-      idlePod: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-      bottomActive: 'text-emerald-700',
-      bottomBar: 'bg-emerald-600',
+      activeRow:
+        'nav-tab-3d-active bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-200/90 dark:border-emerald-500/50 text-emerald-900 dark:text-emerald-100',
+      activePod:
+        'bg-gradient-to-b from-emerald-500 to-emerald-600 text-white border-emerald-500 shadow-[0_2.5px_0_#065f46]',
+      idlePod:
+        'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800/60',
+      bottomActive: 'text-emerald-700 dark:text-emerald-400',
+      bottomBar: 'bg-emerald-500',
       countText: 'bg-emerald-600 text-white',
     },
     blue: {
-      activeRow: 'bg-blue-50/90 border-blue-200/90 text-blue-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-blue-500 to-blue-600 text-white border-blue-600 shadow-sm',
-      idlePod: 'bg-blue-50 text-blue-600 border-blue-100',
-      bottomActive: 'text-blue-700',
-      bottomBar: 'bg-blue-600',
+      activeRow:
+        'nav-tab-3d-active bg-blue-50/90 dark:bg-blue-950/50 border-blue-200/90 dark:border-blue-500/50 text-blue-900 dark:text-blue-100',
+      activePod:
+        'bg-gradient-to-b from-blue-500 to-blue-600 text-white border-blue-500 shadow-[0_2.5px_0_#1e3a8a]',
+      idlePod:
+        'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-800/60',
+      bottomActive: 'text-blue-700 dark:text-blue-400',
+      bottomBar: 'bg-blue-500',
       countText: 'bg-blue-600 text-white',
     },
     indigo: {
-      activeRow: 'bg-indigo-50/90 border-indigo-200/90 text-indigo-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-indigo-500 to-indigo-600 text-white border-indigo-600 shadow-sm',
-      idlePod: 'bg-indigo-50 text-indigo-600 border-indigo-100',
-      bottomActive: 'text-indigo-700',
-      bottomBar: 'bg-indigo-600',
+      activeRow:
+        'nav-tab-3d-active bg-indigo-50/90 dark:bg-indigo-950/50 border-indigo-200/90 dark:border-indigo-500/50 text-indigo-900 dark:text-indigo-100',
+      activePod:
+        'bg-gradient-to-b from-indigo-500 to-indigo-600 text-white border-indigo-500 shadow-[0_2.5px_0_#312e81]',
+      idlePod:
+        'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-800/60',
+      bottomActive: 'text-indigo-700 dark:text-indigo-400',
+      bottomBar: 'bg-indigo-500',
       countText: 'bg-indigo-600 text-white',
     },
     sky: {
-      activeRow: 'bg-sky-50/90 border-sky-200/90 text-sky-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-sky-500 to-sky-600 text-white border-sky-600 shadow-sm',
-      idlePod: 'bg-sky-50 text-sky-600 border-sky-100',
-      bottomActive: 'text-sky-700',
-      bottomBar: 'bg-sky-600',
+      activeRow:
+        'nav-tab-3d-active bg-sky-50/90 dark:bg-sky-950/50 border-sky-200/90 dark:border-sky-500/50 text-sky-900 dark:text-sky-100',
+      activePod:
+        'bg-gradient-to-b from-sky-500 to-sky-600 text-white border-sky-500 shadow-[0_2.5px_0_#075985]',
+      idlePod:
+        'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border-sky-100 dark:border-sky-800/60',
+      bottomActive: 'text-sky-700 dark:text-sky-400',
+      bottomBar: 'bg-sky-500',
       countText: 'bg-sky-600 text-white',
     },
     teal: {
-      activeRow: 'bg-teal-50/90 border-teal-200/90 text-teal-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-teal-500 to-teal-600 text-white border-teal-600 shadow-sm',
-      idlePod: 'bg-teal-50 text-teal-600 border-teal-100',
-      bottomActive: 'text-teal-700',
-      bottomBar: 'bg-teal-600',
+      activeRow:
+        'nav-tab-3d-active bg-teal-50/90 dark:bg-teal-950/50 border-teal-200/90 dark:border-teal-500/50 text-teal-900 dark:text-teal-100',
+      activePod:
+        'bg-gradient-to-b from-teal-500 to-teal-600 text-white border-teal-500 shadow-[0_2.5px_0_#115e59]',
+      idlePod:
+        'bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 border-teal-100 dark:border-teal-800/60',
+      bottomActive: 'text-teal-700 dark:text-teal-400',
+      bottomBar: 'bg-teal-500',
       countText: 'bg-teal-600 text-white',
     },
     amber: {
-      activeRow: 'bg-amber-50/90 border-amber-200/90 text-amber-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-amber-500 to-amber-600 text-white border-amber-600 shadow-sm',
-      idlePod: 'bg-amber-50 text-amber-600 border-amber-100',
-      bottomActive: 'text-amber-700',
-      bottomBar: 'bg-amber-600',
+      activeRow:
+        'nav-tab-3d-active bg-amber-50/90 dark:bg-amber-950/50 border-amber-200/90 dark:border-amber-500/50 text-amber-900 dark:text-amber-100',
+      activePod:
+        'bg-gradient-to-b from-amber-500 to-amber-600 text-white border-amber-500 shadow-[0_2.5px_0_#92400e]',
+      idlePod:
+        'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-800/60',
+      bottomActive: 'text-amber-700 dark:text-amber-400',
+      bottomBar: 'bg-amber-500',
       countText: 'bg-amber-600 text-white',
     },
     rose: {
-      activeRow: 'bg-rose-50/90 border-rose-200/90 text-rose-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-rose-500 to-rose-600 text-white border-rose-600 shadow-sm',
-      idlePod: 'bg-rose-50 text-rose-600 border-rose-100',
-      bottomActive: 'text-rose-700',
-      bottomBar: 'bg-rose-600',
+      activeRow:
+        'nav-tab-3d-active bg-rose-50/90 dark:bg-rose-950/50 border-rose-200/90 dark:border-rose-500/50 text-rose-900 dark:text-rose-100',
+      activePod:
+        'bg-gradient-to-b from-rose-500 to-rose-600 text-white border-rose-500 shadow-[0_2.5px_0_#9f1239]',
+      idlePod:
+        'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-800/60',
+      bottomActive: 'text-rose-700 dark:text-rose-400',
+      bottomBar: 'bg-rose-500',
       countText: 'bg-rose-600 text-white',
     },
     orange: {
-      activeRow: 'bg-orange-50/90 border-orange-200/90 text-orange-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-orange-500 to-orange-600 text-white border-orange-600 shadow-sm',
-      idlePod: 'bg-orange-50 text-orange-600 border-orange-100',
-      bottomActive: 'text-orange-700',
-      bottomBar: 'bg-orange-600',
+      activeRow:
+        'nav-tab-3d-active bg-orange-50/90 dark:bg-orange-950/50 border-orange-200/90 dark:border-orange-500/50 text-orange-900 dark:text-orange-100',
+      activePod:
+        'bg-gradient-to-b from-orange-500 to-orange-600 text-white border-orange-500 shadow-[0_2.5px_0_#9a3412]',
+      idlePod:
+        'bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 border-orange-100 dark:border-orange-800/60',
+      bottomActive: 'text-orange-700 dark:text-orange-400',
+      bottomBar: 'bg-orange-500',
       countText: 'bg-orange-600 text-white',
     },
     slate: {
-      activeRow: 'bg-slate-100/90 border-slate-300/90 text-slate-900 shadow-xs',
-      activePod: 'bg-gradient-to-b from-slate-700 to-slate-800 text-white border-slate-800 shadow-sm',
-      idlePod: 'bg-slate-100 text-slate-600 border-slate-200',
-      bottomActive: 'text-slate-800',
-      bottomBar: 'bg-slate-700',
+      activeRow:
+        'nav-tab-3d-active bg-slate-100/90 dark:bg-slate-800/90 border-slate-300/90 dark:border-slate-500/60 text-slate-900 dark:text-slate-100',
+      activePod:
+        'bg-gradient-to-b from-slate-600 to-slate-700 text-white border-slate-600 shadow-[0_2.5px_0_#0f172a]',
+      idlePod:
+        'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+      bottomActive: 'text-slate-800 dark:text-slate-200',
+      bottomBar: 'bg-slate-500',
       countText: 'bg-slate-700 text-white',
     },
   };
@@ -5100,7 +5148,7 @@ export default function App() {
   const agentStatusValue = currentAgent?.status || employeeUser?.status || 'online';
 
   return (
-    <div className="h-[100dvh] flex bg-[#F4F7FC] overflow-hidden">
+    <div className="h-[100dvh] flex bg-[#F4F7FC] dark:bg-[#070B14] text-slate-900 dark:text-slate-100 overflow-hidden">
       {/* Mobile Slide-Over Navigation Drawer + Backdrop */}
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -5108,16 +5156,16 @@ export default function App() {
             type="button"
             aria-label="Close navigation menu"
             onClick={() => setMobileSidebarOpen(false)}
-            className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] cursor-pointer"
+            className="fixed inset-0 bg-slate-950/70 backdrop-blur-[2px] cursor-pointer"
           />
-          <aside className="relative w-[290px] max-w-[84vw] h-full bg-white shadow-2xl border-r border-[#DCE7F4] flex flex-col justify-between z-10 animate-drawer-left overflow-y-auto">
+          <aside className="relative w-[290px] max-w-[84vw] h-full rail-3d border-r border-[#DCE7F4] dark:border-slate-800 flex flex-col justify-between z-10 animate-drawer-left overflow-y-auto">
             <div>
-              <div className="h-14 px-4 bg-gradient-to-r from-emerald-50/70 via-sky-50/70 to-white border-b border-[#E2EBF6] flex items-center justify-between gap-2">
+              <div className="h-14 px-4 bg-gradient-to-r from-emerald-50/70 via-sky-50/70 to-white dark:from-emerald-950/40 dark:via-sky-950/30 dark:to-[#0E1525] border-b border-[#E2EBF6] dark:border-slate-800 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-xl brand-cube-3d text-white font-bold text-sm flex items-center justify-center shrink-0">
                     V
                   </div>
-                  <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+                  <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
                     VoxCloud
                   </span>
                 </div>
@@ -5125,7 +5173,7 @@ export default function App() {
                   type="button"
                   onClick={() => setMobileSidebarOpen(false)}
                   aria-label="Close menu"
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-600 hover:text-slate-900 hover:bg-white/80 cursor-pointer"
+                  className="btn-4d-icon min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -5144,7 +5192,7 @@ export default function App() {
                       className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl text-xs whitespace-nowrap cursor-pointer border transition-all ${
                         active
                           ? `${tone.activeRow} font-semibold`
-                          : 'bg-white border-transparent text-slate-700 font-medium hover:bg-slate-50 hover:border-slate-200/70'
+                          : 'nav-tab-3d border-transparent text-slate-700 dark:text-slate-300 font-medium'
                       }`}
                     >
                       <span className="inline-flex items-center gap-3 min-w-0">
@@ -5160,7 +5208,9 @@ export default function App() {
                       {item.count !== undefined && (
                         <span
                           className={`font-mono tabular-nums text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                            active ? tone.countText : 'text-slate-600 bg-slate-100'
+                            active
+                              ? tone.countText
+                              : 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800'
                           }`}
                         >
                           {item.count}
@@ -5172,7 +5222,7 @@ export default function App() {
               </nav>
 
               {isAdmin && (
-                <div className="px-3 mt-1 pt-3 border-t border-[#E6EDF6]">
+                <div className="px-3 mt-1 pt-3 border-t border-[#E6EDF6] dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => {
@@ -5189,7 +5239,7 @@ export default function App() {
             </div>
 
             {/* Mobile Drawer Agent Presence & Sign Out */}
-            <div className="p-3 border-t border-[#E6EDF6] bg-[#F8FAFD] pb-safe">
+            <div className="p-3 border-t border-[#E6EDF6] dark:border-slate-800 bg-[#F8FAFD] dark:bg-[#090F1D] pb-safe">
               <div className="card-3d rounded-xl p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -5197,8 +5247,10 @@ export default function App() {
                       {agentDisplayName.slice(0, 2).toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">{agentDisplayName}</p>
-                      <p className="text-[11px] text-slate-500 capitalize truncate">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {agentDisplayName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 capitalize truncate">
                         {agentRoleTeam}
                       </p>
                     </div>
@@ -5206,7 +5258,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => void handleSignOut()}
-                    className="btn-4d-icon min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-red-600 rounded-lg cursor-pointer shrink-0"
+                    className="btn-4d-icon min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-red-500 rounded-lg cursor-pointer shrink-0"
                     title="Sign Out"
                   >
                     <LogOut className="w-4 h-4" />
@@ -5216,7 +5268,7 @@ export default function App() {
                 <select
                   value={agentStatusValue}
                   onChange={(e) => void handleUpdateAgentStatus(e.target.value as AgentStatus)}
-                  className="input-3d w-full min-h-[40px] px-2.5 py-1.5 text-xs font-medium text-slate-700 rounded-lg"
+                  className="input-3d w-full min-h-[40px] px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 rounded-lg"
                 >
                   <option value="online">Status: Online (Routing Active)</option>
                   <option value="busy">Status: Busy (In Call / Wrap-up)</option>
@@ -5228,20 +5280,20 @@ export default function App() {
         </div>
       )}
 
-      {/* Desktop Left Navigation Sidebar (Porcelain 3D Sculpted Auto-Hide Rail) */}
+      {/* Desktop Left Navigation Sidebar (3D Sculpted Auto-Hide Rail) */}
       <aside
         className={`hidden lg:flex transition-all duration-200 ${
           sidebarCollapsed ? 'w-[76px]' : 'w-64'
-        } rail-3d border-r border-[#DCE7F4] flex-col justify-between shrink-0 z-10 overflow-y-auto`}
+        } rail-3d border-r border-[#DCE7F4] dark:border-slate-800/90 flex-col justify-between shrink-0 z-10 overflow-y-auto`}
       >
         <div>
-          <div className="h-16 px-3.5 bg-gradient-to-r from-emerald-50/55 via-sky-50/45 to-white border-b border-[#E6EDF6] flex items-center justify-between gap-2">
+          <div className="h-16 px-3.5 bg-gradient-to-r from-emerald-50/55 via-sky-50/45 to-white dark:from-emerald-950/35 dark:via-sky-950/25 dark:to-[#0E1525] border-b border-[#E6EDF6] dark:border-slate-800/90 flex items-center justify-between gap-2">
             {!sidebarCollapsed ? (
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-xl brand-cube-3d text-white font-bold text-sm flex items-center justify-center shrink-0">
                   V
                 </div>
-                <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
+                <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
                   VoxCloud
                 </span>
               </div>
@@ -5259,7 +5311,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(true)}
-                className="btn-4d-icon p-1.5 rounded-lg text-slate-500 hover:text-sky-700 cursor-pointer shrink-0"
+                className="btn-4d-icon p-1.5 rounded-lg text-slate-500 dark:text-slate-300 hover:text-sky-400 cursor-pointer shrink-0"
                 title="Collapse Sidebar"
               >
                 <PanelLeftClose className="w-4 h-4" />
@@ -5272,7 +5324,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(false)}
-                className="btn-4d-icon p-2 rounded-xl text-sky-600 hover:text-sky-800 cursor-pointer"
+                className="btn-4d-icon p-2 rounded-xl text-sky-600 dark:text-sky-400 cursor-pointer"
                 title="Expand Sidebar"
               >
                 <PanelLeftOpen className="w-4 h-4" />
@@ -5296,7 +5348,7 @@ export default function App() {
                   } py-2 rounded-xl text-xs whitespace-nowrap cursor-pointer border transition-all duration-150 ${
                     active
                       ? `${tone.activeRow} font-semibold`
-                      : 'border-transparent text-slate-600 font-medium hover:bg-white hover:border-[#DCE7F4] hover:text-slate-900'
+                      : 'nav-tab-3d border-transparent text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2.5 min-w-0">
@@ -5312,7 +5364,9 @@ export default function App() {
                   {!sidebarCollapsed && item.count !== undefined && (
                     <span
                       className={`font-mono tabular-nums text-[11px] font-bold px-1.5 py-0.5 rounded-md ${
-                        active ? tone.countText : 'text-slate-600 bg-slate-100'
+                        active
+                          ? tone.countText
+                          : 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800'
                       }`}
                     >
                       {item.count}
@@ -5324,7 +5378,7 @@ export default function App() {
           </nav>
 
           {isAdmin && !sidebarCollapsed && (
-            <div className="px-3 mt-1 pt-3 border-t border-[#E6EDF6]">
+            <div className="px-3 mt-1 pt-3 border-t border-[#E6EDF6] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setSimulatorOpen(true)}
@@ -5338,7 +5392,7 @@ export default function App() {
         </div>
 
         {/* Agent Presence & Sign Out */}
-        <div className="p-3 border-t border-[#E6EDF6] bg-[#F8FAFD]/70">
+        <div className="p-3 border-t border-[#E6EDF6] dark:border-slate-800 bg-[#F8FAFD]/70 dark:bg-[#090F1D]/80">
           {!sidebarCollapsed ? (
             <div className="card-3d rounded-xl p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -5347,8 +5401,10 @@ export default function App() {
                     {agentDisplayName.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">{agentDisplayName}</p>
-                    <p className="text-[11px] text-slate-500 capitalize truncate">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {agentDisplayName}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 capitalize truncate">
                       {agentRoleTeam}
                     </p>
                   </div>
@@ -5356,7 +5412,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void handleSignOut()}
-                  className="btn-4d-icon p-2 text-slate-500 hover:text-red-600 rounded-lg cursor-pointer shrink-0"
+                  className="btn-4d-icon p-2 text-slate-500 dark:text-slate-300 hover:text-red-500 rounded-lg cursor-pointer shrink-0"
                   title="Sign Out"
                 >
                   <LogOut className="w-3.5 h-3.5" />
@@ -5366,7 +5422,7 @@ export default function App() {
               <select
                 value={agentStatusValue}
                 onChange={(e) => void handleUpdateAgentStatus(e.target.value as AgentStatus)}
-                className="input-3d w-full px-2.5 py-1.5 text-xs font-medium text-slate-700 rounded-lg"
+                className="input-3d w-full px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 rounded-lg"
               >
                 <option value="online">Status: Online (Active)</option>
                 <option value="busy">Status: Busy</option>
@@ -5378,7 +5434,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="btn-4d-icon p-2 text-slate-500 hover:text-red-600 rounded-lg cursor-pointer"
+                className="btn-4d-icon p-2 text-slate-500 dark:text-slate-300 hover:text-red-500 rounded-lg cursor-pointer"
                 title="Sign Out"
               >
                 <LogOut className="w-4 h-4" />
@@ -5411,14 +5467,14 @@ export default function App() {
               {activeNavItem.icon}
             </span>
 
-            <h1 className="text-sm font-bold text-slate-900 truncate tracking-tight">
+            <h1 className="text-sm font-bold text-slate-900 dark:text-white truncate tracking-tight">
               <span className="sm:hidden">{activeNavItem.label}</span>
               <span className="hidden sm:inline">{pageTitleMap[activeTab]}</span>
             </h1>
 
-            <span className="hidden md:inline text-slate-300">/</span>
+            <span className="hidden md:inline text-slate-300 dark:text-slate-600">/</span>
             {metaServerStatus?.mode === 'live' || settings?.connectionStatus === 'connected' ? (
-              <span className="hidden md:inline text-xs font-mono font-semibold text-emerald-700 whitespace-nowrap">
+              <span className="hidden md:inline text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                 Live Meta API ·{' '}
                 {metaServerStatus?.displayPhoneNumber ||
                   (settings?.displayPhoneNumber &&
@@ -5430,13 +5486,32 @@ export default function App() {
                   'Connected'}
               </span>
             ) : (
-              <span className="hidden md:inline text-xs font-mono text-slate-500 whitespace-nowrap">
+              <span className="hidden md:inline text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
                 Sandbox Simulator Active
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              className="btn-4d-icon h-9 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+              title={theme === 'dark' ? 'Switch to Light 3D Theme' : 'Switch to Dark 3D Theme'}
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-4 h-4 text-amber-400" />
+                  <span className="hidden xl:inline text-slate-200">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4 text-sky-600" />
+                  <span className="hidden xl:inline text-slate-700">Dark</span>
+                </>
+              )}
+            </button>
             <WhatsAppAccountSwitcher
               accounts={whatsappAccounts}
               activeAccountId={activeWhatsAppAccountId}
@@ -5702,7 +5777,7 @@ export default function App() {
                 onClick={() => handleSelectNavTab(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer transition-colors ${
-                  active ? tone.bottomActive : 'text-slate-500 hover:text-slate-800'
+                  active ? tone.bottomActive : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
                 {active && (
@@ -5737,8 +5812,8 @@ export default function App() {
             aria-label="Open all navigation sections"
             className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer transition-colors ${
               mobileSidebarOpen || !mobilePrimaryTabIds.includes(activeTab)
-                ? 'text-indigo-700'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'text-indigo-700 dark:text-indigo-400'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             {!mobilePrimaryTabIds.includes(activeTab) && (
@@ -5767,15 +5842,15 @@ export default function App() {
         onToast={showToast}
       />
 
-      {/* Non-blocking 3D Porcelain Action Toast */}
+      {/* Non-blocking 3D Sculpted Action Toast */}
       {toast && (
         <div
           className={`fixed bottom-18 lg:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-50 sm:max-w-sm px-4 py-3 rounded-xl text-xs font-semibold animate-toast-in ${
             toast.tone === 'error'
-              ? 'modal-3d border-red-200 text-red-800 bg-white'
+              ? 'modal-3d border-red-300 dark:border-rose-500/60 text-red-800 dark:text-rose-200'
               : toast.tone === 'success'
-              ? 'modal-3d border-emerald-200 text-emerald-900 bg-white'
-              : 'modal-3d text-slate-800 bg-white'
+              ? 'modal-3d border-emerald-300 dark:border-emerald-500/60 text-emerald-900 dark:text-emerald-200'
+              : 'modal-3d text-slate-800 dark:text-slate-100'
           }`}
         >
           {toast.message}

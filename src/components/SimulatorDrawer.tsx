@@ -42,26 +42,26 @@ export const SimulatorDrawer: React.FC<SimulatorDrawerProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/15 backdrop-blur-[2px]">
       <div className="w-full max-w-md modal-3d h-full flex flex-col animate-drawer-in">
-        <div className="px-5 py-4 border-b border-[#E6EDF6] flex items-center justify-between bg-gradient-to-b from-white to-[#FAFBFD]">
+        <div className="px-5 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between bg-gradient-to-b from-white dark:from-[#162036] to-[#FAFBFD] dark:to-[#11192A]">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Webhook &amp; Call Simulator</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Webhook &amp; Call Simulator</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Inject authentic Meta message &amp; WebRTC voice call webhooks through the live server.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="btn-4d-icon p-2 text-slate-500 rounded-lg cursor-pointer"
+            className="btn-4d-icon p-2 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#FAFBFD]">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#FAFBFD] dark:bg-[#0B1222]">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Simulated Customer
               </label>
               <input
@@ -72,7 +72,7 @@ export const SimulatorDrawer: React.FC<SimulatorDrawerProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 WhatsApp Phone
               </label>
               <input
@@ -86,11 +86,11 @@ export const SimulatorDrawer: React.FC<SimulatorDrawerProps> = ({
 
           {/* 1. Incoming Text Message / IVR & AI Bot Trigger */}
           <div className="card-3d-lift p-4 rounded-2xl space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-              <MessageSquarePlus className="w-4 h-4 text-sky-600" />
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100">
+              <MessageSquarePlus className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               Simulate Inbound WhatsApp Message
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Test your Visual IVR Welcome Menu, Keyword/Regex Rules, and Gemini AI Auto-Reply
               directly inside the Shared Inbox.
             </p>
@@ -130,7 +130,7 @@ export const SimulatorDrawer: React.FC<SimulatorDrawerProps> = ({
                       `Preset "${preset.label}"`
                     );
                   }}
-                  className="btn-4d-white px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer disabled:opacity-50"
+                  className="btn-4d-white px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer disabled:opacity-50"
                 >
                   {preset.label}
                 </button>
@@ -140,8 +140,8 @@ export const SimulatorDrawer: React.FC<SimulatorDrawerProps> = ({
 
           {/* 2. Interactive Button Clicks */}
           <div className="card-3d-lift p-4 rounded-2xl space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-              <ListTree className="w-4 h-4 text-sky-600" />
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100">
+              <ListTree className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               Simulate Interactive Menu Selection
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -160,7 +160,7 @@ export const SimulatorDrawer: React.FC<SimulatorDrawerProps> = ({
                       `Menu click "${opt.title}"`
                     )
                   }
-                  className="btn-4d-white py-2 px-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap"
+                  className="btn-4d-white py-2 px-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap"
                 >
                   {opt.title}
                 </button>
@@ -170,11 +170,11 @@ export const SimulatorDrawer: React.FC<SimulatorDrawerProps> = ({
 
           {/* 3. Incoming WhatsApp WebRTC Voice Call */}
           <div className="card-3d-lift p-4 rounded-2xl space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-              <PhoneIncoming className="w-4 h-4 text-emerald-600" />
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100">
+              <PhoneIncoming className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               Simulate Incoming WhatsApp Call
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Triggers a live WebRTC SDP offer to the top Softphone widget and logs the call.
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -198,7 +198,7 @@ export const SimulatorDrawer: React.FC<SimulatorDrawerProps> = ({
                     `Call Permission Granted by ${name}`
                   )
                 }
-                className="btn-4d-white py-2 px-3 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                className="btn-4d-white py-2 px-3 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Grant Call Perm

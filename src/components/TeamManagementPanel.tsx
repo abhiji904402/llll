@@ -143,39 +143,39 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
       {/* Top KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Total Employees</p>
-          <p className="text-3xl font-bold font-mono tabular-nums text-slate-900 mt-1.5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Employees</p>
+          <p className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1.5">
             {employees.length}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            <span className="font-semibold text-emerald-700">{activeCount}</span> active accounts
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <span className="font-semibold text-emerald-700 dark:text-emerald-300">{activeCount}</span> active accounts
           </p>
         </div>
 
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Password Login Ready</p>
-          <p className="text-3xl font-bold font-mono tabular-nums text-sky-700 mt-1.5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Password Login Ready</p>
+          <p className="text-3xl font-bold font-mono tabular-nums text-sky-700 dark:text-sky-300 mt-1.5">
             {passwordReadyCount}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {employees.length - passwordReadyCount} awaiting first-time setup
           </p>
         </div>
 
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Assigned Chats Tracked</p>
-          <p className="text-3xl font-bold font-mono tabular-nums text-slate-900 mt-1.5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Assigned Chats Tracked</p>
+          <p className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1.5">
             {totalAssignedChats}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Strict private inbox isolation enforced</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Strict private inbox isolation enforced</p>
         </div>
 
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Tracked Transfers</p>
-          <p className="text-3xl font-bold font-mono tabular-nums text-indigo-700 mt-1.5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Tracked Transfers</p>
+          <p className="text-3xl font-bold font-mono tabular-nums text-indigo-700 dark:text-indigo-300 mt-1.5">
             {totalTransfers}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {activityLogs.length} total audit events logged
           </p>
         </div>
@@ -183,15 +183,15 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
 
       {/* Add Employee Form */}
       <section className="card-3d rounded-2xl p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EDF6] pb-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3.5">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span className="nav-icon-pod text-sky-600">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
                 <UserPlus className="w-4 h-4" />
               </span>
               Add New Employee (Phone + Password Access)
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Add an employee&apos;s phone number here. When they open the login screen and enter
               this phone number, it verifies automatically and lets them create their password to
               sign in.
@@ -201,7 +201,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
             type="button"
             disabled={loading}
             onClick={() => void onRefresh()}
-            className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer disabled:opacity-50"
+            className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -210,7 +210,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
 
         <form onSubmit={(e) => void handleCreate(e)} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Employee Full Name
             </label>
             <input
@@ -224,7 +224,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
           </div>
 
           <div className="md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Login Phone Number
             </label>
             <input
@@ -238,7 +238,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Team</label>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Team</label>
             <select
               value={team}
               onChange={(e) => setTeam(e.target.value as AgentTeam)}
@@ -251,7 +251,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Role</label>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Role</label>
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
@@ -278,24 +278,24 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
 
       {/* Employee Directory & Live Tracking Table */}
       <section className="card-3d rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E6EDF6] flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-white to-[#FAFBFD]">
+        <div className="px-6 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-white dark:from-[#162036] to-[#FAFBFD] dark:to-[#11192A]">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Users className="w-4 h-4 text-sky-600" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Users className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               Employees Directory &amp; Performance Tracking
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Employees only see conversations assigned to them. You can reset passwords, change
               roles, or pause access anytime.
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-500">{employees.length} employees</span>
+          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{employees.length} employees</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E6EDF6] bg-[#FAFBFD] text-[11px] font-semibold text-slate-500">
+              <tr className="border-b border-[#E6EDF6] dark:border-slate-800/80 bg-[#FAFBFD] dark:bg-[#0B1222] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-5">Employee</th>
                 <th className="py-3 px-3">Login Phone</th>
                 <th className="py-3 px-3">Password Status</th>
@@ -308,10 +308,10 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                 <th className="py-3 px-5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF3F9] text-xs bg-white">
+            <tbody className="divide-y divide-[#EEF3F9] dark:divide-slate-800/80 text-xs bg-white dark:bg-[#11192A]">
               {employees.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-10 px-6 text-center text-slate-400">
+                  <td colSpan={10} className="py-10 px-6 text-center text-slate-400 dark:text-slate-500">
                     No employees added yet. Add your first employee above using their phone number.
                   </td>
                 </tr>
@@ -327,20 +327,20 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                     >
                       <td className="py-3 px-5">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-sky-50 border border-sky-100 text-sky-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-sky-50 dark:bg-sky-950/45 border border-sky-100 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 font-bold text-[11px] flex items-center justify-center shrink-0">
                             {emp.displayName.slice(0, 2).toUpperCase()}
                           </div>
                           <div>
-                            <p className="font-semibold text-slate-900">{emp.displayName}</p>
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">{emp.displayName}</p>
                             <p
                               className={`text-[10px] font-medium capitalize ${
                                 !emp.active
-                                  ? 'text-red-600'
+                                  ? 'text-red-600 dark:text-rose-400'
                                   : emp.status === 'online'
-                                  ? 'text-emerald-600'
+                                  ? 'text-emerald-600 dark:text-emerald-400'
                                   : emp.status === 'busy'
-                                  ? 'text-amber-600'
-                                  : 'text-slate-400'
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-slate-400 dark:text-slate-500'
                               }`}
                             >
                               {emp.active ? emp.status : 'Deactivated'}
@@ -349,21 +349,21 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 font-mono text-slate-700 whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1">
-                          <Phone className="w-3 h-3 text-slate-400" />
+                          <Phone className="w-3 h-3 text-slate-400 dark:text-slate-500" />
                           {emp.phone}
                         </span>
                       </td>
 
                       <td className="py-3 px-3 whitespace-nowrap">
                         {emp.hasPassword ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Password Active
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-amber-700 font-medium">
+                          <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
                             <Clock className="w-3.5 h-3.5" />
                             Awaiting Setup
                           </span>
@@ -407,19 +407,19 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-slate-900">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                         {emp.activeChatCount || 0}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-700">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                         {emp.messagesSent || 0}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-700 font-semibold">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-700 dark:text-sky-300 font-semibold">
                         {emp.callsHandled || 0}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono tabular-nums text-indigo-700 font-semibold">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-300 font-semibold">
                         {emp.transfersMade || 0}
                       </td>
-                      <td className="py-3 px-3 text-[11px] font-mono text-slate-500 whitespace-nowrap">
+                      <td className="py-3 px-3 text-[11px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {formatDateTime(emp.lastLoginAt)}
                       </td>
 
@@ -434,7 +434,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                                   onUpdateEmployee(emp.uid, { resetPassword: true })
                                 )
                               }
-                              className="btn-4d-white inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-amber-700 rounded-lg cursor-pointer"
+                              className="btn-4d-white inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 rounded-lg cursor-pointer"
                               title="Clear password so employee can create a new one on next login"
                             >
                               <KeyRound className="w-3 h-3" />
@@ -450,13 +450,13 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                                 onUpdateEmployee(emp.uid, { active: !emp.active })
                               )
                             }
-                            className="btn-4d-icon p-1.5 text-slate-500 hover:text-sky-700 rounded-lg cursor-pointer"
+                            className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 hover:text-sky-700 dark:hover:text-sky-300 rounded-lg cursor-pointer"
                             title={emp.active ? 'Suspend employee login' : 'Reactivate employee'}
                           >
                             {emp.active ? (
                               <UserX className="w-3.5 h-3.5" />
                             ) : (
-                              <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                              <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                             )}
                           </button>
 
@@ -478,7 +478,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteUid(null)}
-                                className="btn-4d-icon p-1 text-slate-500 rounded-lg cursor-pointer"
+                                className="btn-4d-icon p-1 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
                               >
                                 <RotateCcw className="w-3 h-3" />
                               </button>
@@ -488,7 +488,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                               type="button"
                               disabled={isBusy}
                               onClick={() => setConfirmDeleteUid(emp.uid)}
-                              className="btn-4d-icon p-1.5 text-slate-400 hover:text-red-600 rounded-lg cursor-pointer"
+                              className="btn-4d-icon p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 rounded-lg cursor-pointer"
                               title="Remove employee"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -507,13 +507,13 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
 
       {/* Complete Live Activity & Audit Trail */}
       <section className="card-3d rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E6EDF6] flex flex-wrap items-center justify-between gap-3 bg-gradient-to-b from-white to-[#FAFBFD]">
+        <div className="px-6 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-b from-white dark:from-[#162036] to-[#FAFBFD] dark:to-[#11192A]">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Activity className="w-4 h-4 text-sky-600" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Activity className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               Live Workspace Audit &amp; Activity Tracker
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Every login, chat assignment, transfer, WhatsApp message, greeting reply, and call is
               logged here for Admin oversight.
             </p>
@@ -548,33 +548,33 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
           </div>
         </div>
 
-        <div className="max-h-80 overflow-y-auto divide-y divide-[#EEF3F9] bg-white">
+        <div className="max-h-80 overflow-y-auto divide-y divide-[#EEF3F9] dark:divide-slate-800/80 bg-white dark:bg-[#11192A]">
           {filteredLogs.length === 0 ? (
-            <div className="py-8 px-6 text-center text-xs text-slate-400">
+            <div className="py-8 px-6 text-center text-xs text-slate-400 dark:text-slate-500">
               No tracked activity events match the current filter yet.
             </div>
           ) : (
             filteredLogs.slice(0, 80).map((log) => (
               <div
                 key={log.id}
-                className="px-6 py-3 flex items-start justify-between gap-4 hover:bg-[#F7FAFE] transition-colors text-xs"
+                className="px-6 py-3 flex items-start justify-between gap-4 hover:bg-[#F7FAFE] dark:hover:bg-slate-800/60 transition-colors text-xs"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <span className="nav-icon-pod text-sky-600 shrink-0 mt-0.5">
+                  <span className="nav-icon-pod text-sky-600 dark:text-sky-400 shrink-0 mt-0.5">
                     {log.type === 'chat_transferred' ? (
-                      <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600" />
+                      <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                     ) : log.type === 'call_logged' ? (
-                      <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />
+                      <PhoneCall className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     ) : log.type === 'message_sent' || log.type === 'greeting_sent' ? (
-                      <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
+                      <MessageSquare className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                     ) : (
-                      <ShieldCheck className="w-3.5 h-3.5 text-slate-600" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
                     )}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-slate-900 font-medium leading-snug">{log.details}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      <span className="font-semibold text-slate-600">
+                    <p className="text-slate-900 dark:text-slate-100 font-medium leading-snug">{log.details}</p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                      <span className="font-semibold text-slate-600 dark:text-slate-400">
                         {ACTIVITY_LABELS[log.type] || log.type}
                       </span>{' '}
                       · By {log.actorName} ({log.actorRole.replace('_', ' ')})
@@ -582,7 +582,7 @@ export const TeamManagementPanel: React.FC<TeamManagementPanelProps> = ({
                     </p>
                   </div>
                 </div>
-                <span className="text-[11px] font-mono text-slate-400 shrink-0 whitespace-nowrap">
+                <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 shrink-0 whitespace-nowrap">
                   {formatDateTime(log.timestamp)}
                 </span>
               </div>

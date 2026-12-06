@@ -267,19 +267,19 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/25 dark:bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
       <div className="modal-3d rounded-2xl animate-modal-pop w-full max-w-lg overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E6EDF6] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="nav-icon-pod text-sky-600">
+            <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
               <MessageSquarePlus className="w-4 h-4" />
             </span>
-            <h2 className="text-sm font-bold text-slate-900">New WhatsApp Chat</h2>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">New WhatsApp Chat</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="btn-4d-icon p-1.5 text-slate-500 rounded-lg cursor-pointer"
+            className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -288,7 +288,7 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
         <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Phone Number (with country code)
               </label>
               <input
@@ -302,7 +302,7 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">Contact Name</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Contact Name</label>
               <input
                 type="text"
                 value={name}
@@ -342,7 +342,7 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
 
           {messageMode === 'text' ? (
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 WhatsApp Message (works if customer messaged you in the last 24h)
               </label>
               <textarea
@@ -357,14 +357,14 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
             <>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Approved Meta Template
                   </label>
                   <button
                     type="button"
                     onClick={() => void handleSync()}
                     disabled={syncing}
-                    className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer disabled:opacity-50"
+                    className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
                     {syncing ? 'Syncing...' : 'Sync Meta Templates'}
@@ -385,7 +385,7 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
 
               {needsMediaHeader && selectedTemplate && (
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Header {selectedTemplate.headerFormat} URL (optional)
                   </label>
                   <input
@@ -400,11 +400,11 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
 
               {varCount > 0 && (
                 <div className="well-3d space-y-2 p-3.5 rounded-xl">
-                  <p className="text-[11px] font-semibold text-slate-700">Template Variables</p>
+                  <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Template Variables</p>
                   <div className="grid grid-cols-2 gap-2.5">
                     {varLabels.map((label, idx) => (
                       <div key={`${label}_${idx}`} className="space-y-1">
-                        <label className="text-[11px] font-mono text-slate-500">
+                        <label className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                           {`{{${label}}}`}
                         </label>
                         <input
@@ -426,16 +426,16 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
 
               {selectedTemplate && (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] font-semibold text-slate-600">Live WhatsApp Preview</p>
-                  <div className="p-3.5 bg-gradient-to-b from-[#EFF8FF] to-[#E1F2FE] border border-sky-200/90 shadow-[inset_0_1.5px_0_#fff,0_2px_0_rgba(186,224,255,0.6)] rounded-2xl space-y-1">
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Live WhatsApp Preview</p>
+                  <div className="p-3.5 bg-gradient-to-b from-[#EFF8FF] dark:from-sky-950/60 to-[#E1F2FE] dark:to-indigo-950/60 border border-sky-200/90 dark:border-sky-500/35 shadow-[inset_0_1.5px_0_#fff,0_2px_0_rgba(186,224,255,0.6)] rounded-2xl space-y-1">
                     {selectedTemplate.headerText && (
-                      <p className="text-xs font-bold text-slate-900">{selectedTemplate.headerText}</p>
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{selectedTemplate.headerText}</p>
                     )}
-                    <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                       {renderedPreview}
                     </p>
                     {selectedTemplate.footerText && (
-                      <p className="text-[10px] text-slate-500 pt-1">{selectedTemplate.footerText}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 pt-1">{selectedTemplate.footerText}</p>
                     )}
                   </div>
                 </div>
@@ -444,16 +444,16 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
           )}
 
           {error && (
-            <div className="px-3 py-2 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+            <div className="px-3 py-2 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl text-xs text-red-700 dark:text-rose-300">
               {error}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6EDF6]">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
             <button
               type="button"
               onClick={onClose}
-              className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer"
+              className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 rounded-xl cursor-pointer"
             >
               Cancel
             </button>
@@ -572,14 +572,14 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/25 dark:bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
       <div className="modal-3d rounded-2xl animate-modal-pop w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
-        <div className="px-5 py-4 border-b border-[#E6EDF6] flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="nav-icon-pod text-sky-600">
+            <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
               <LayoutTemplate className="w-4 h-4" />
             </span>
-            <h2 className="text-sm font-bold text-slate-900">Send Approved Meta Template</h2>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Send Approved Meta Template</h2>
           </div>
           <div className="flex items-center gap-2.5">
             <button
@@ -593,7 +593,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                 }
               }}
               disabled={syncing}
-              className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer disabled:opacity-50"
+              className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
               {syncing ? 'Syncing...' : 'Sync from Meta'}
@@ -601,7 +601,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="btn-4d-icon p-1.5 text-slate-500 rounded-lg cursor-pointer"
+              className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -610,8 +610,8 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
 
         <div className="grid grid-cols-12 flex-1 min-h-[360px] overflow-hidden">
           {/* Template list */}
-          <div className="col-span-5 border-r border-[#E6EDF6] overflow-y-auto bg-[#FAFBFD]">
-            <div className="px-4 py-2.5 bg-white border-b border-[#E6EDF6] text-[11px] font-medium text-slate-500">
+          <div className="col-span-5 border-r border-[#E6EDF6] dark:border-slate-800/80 overflow-y-auto bg-[#FAFBFD] dark:bg-[#0B1222]">
+            <div className="px-4 py-2.5 bg-white dark:bg-[#11192A] border-b border-[#E6EDF6] dark:border-slate-800/80 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               {availableTemplates.length} approved template{availableTemplates.length === 1 ? '' : 's'} — click to choose
             </div>
             <div className="p-2.5 space-y-2">
@@ -632,17 +632,17 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-semibold font-mono text-sky-900 truncate">
+                      <p className="text-xs font-semibold font-mono text-sky-900 dark:text-sky-200 truncate">
                         {tpl.name}
                       </p>
                       {active && (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {tpl.category} · {tpl.language}
                     </p>
-                    <p className="text-[11px] text-slate-600 line-clamp-2 mt-1">{tpl.bodyText}</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-1">{tpl.bodyText}</p>
                   </button>
                 );
               })}
@@ -650,17 +650,17 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
           </div>
 
           {/* Variables + Preview */}
-          <div className="col-span-7 p-5 flex flex-col justify-between overflow-y-auto space-y-4 bg-white">
+          <div className="col-span-7 p-5 flex flex-col justify-between overflow-y-auto space-y-4 bg-white dark:bg-[#11192A]">
             <div className="space-y-4">
               {selectedTemplate && (
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E6EDF6]">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E6EDF6] dark:border-slate-800/80">
                   <div className="min-w-0">
-                    <p className="text-[11px] text-slate-500">Selected Template</p>
-                    <p className="text-xs font-bold font-mono text-slate-900 truncate">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Selected Template</p>
+                    <p className="text-xs font-bold font-mono text-slate-900 dark:text-slate-100 truncate">
                       {selectedTemplate.name}
                     </p>
                   </div>
-                  <span className="text-[11px] font-mono text-sky-700 font-semibold shrink-0">
+                  <span className="text-[11px] font-mono text-sky-700 dark:text-sky-300 font-semibold shrink-0">
                     {selectedTemplate.language} · {selectedTemplate.category}
                   </span>
                 </div>
@@ -668,7 +668,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
 
               {needsMediaHeader && selectedTemplate && (
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Header {selectedTemplate.headerFormat} URL (optional)
                   </label>
                   <input
@@ -683,11 +683,11 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
 
               {varCount > 0 ? (
                 <div className="space-y-2.5">
-                  <p className="text-xs font-semibold text-slate-800">Fill Template Variables</p>
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Fill Template Variables</p>
                   <div className="space-y-2">
                     {varLabels.map((label, idx) => (
                       <div key={`${label}_${idx}`} className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-slate-500 min-w-12 shrink-0">
+                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400 min-w-12 shrink-0">
                           {`{{${label}}}`}
                         </span>
                         <input
@@ -706,25 +706,25 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   This template has no dynamic variables and is ready to send immediately.
                 </p>
               )}
 
               {selectedTemplate && (
                 <div className="space-y-1.5">
-                  <p className="text-xs font-semibold text-slate-700">Live Preview</p>
-                  <div className="p-3.5 bg-gradient-to-b from-[#EFF8FF] to-[#E1F2FE] border border-sky-200/90 shadow-[inset_0_1.5px_0_#fff,0_2px_0_rgba(186,224,255,0.6)] rounded-2xl space-y-1">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Live Preview</p>
+                  <div className="p-3.5 bg-gradient-to-b from-[#EFF8FF] dark:from-sky-950/60 to-[#E1F2FE] dark:to-indigo-950/60 border border-sky-200/90 dark:border-sky-500/35 shadow-[inset_0_1.5px_0_#fff,0_2px_0_rgba(186,224,255,0.6)] rounded-2xl space-y-1">
                     {selectedTemplate.headerText && (
-                      <p className="text-xs font-bold text-slate-900">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                         {selectedTemplate.headerText}
                       </p>
                     )}
-                    <p className="text-xs text-slate-900 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs text-slate-900 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">
                       {renderedPreview}
                     </p>
                     {selectedTemplate.footerText && (
-                      <p className="text-[10px] text-slate-500 pt-1">
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 pt-1">
                         {selectedTemplate.footerText}
                       </p>
                     )}
@@ -733,17 +733,17 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
               )}
 
               {error && (
-                <div className="px-3 py-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 leading-relaxed">
+                <div className="px-3 py-2.5 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl text-xs text-red-800 dark:text-rose-200 leading-relaxed">
                   {error}
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6EDF6]">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer"
+                className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 rounded-xl cursor-pointer"
               >
                 Cancel
               </button>
@@ -928,14 +928,14 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/25 dark:bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
       <div className="modal-3d rounded-2xl animate-modal-pop w-full max-w-md overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E6EDF6] flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900">Send Media Attachment</h2>
+        <div className="px-5 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Send Media Attachment</h2>
           <button
             type="button"
             onClick={onClose}
-            className="btn-4d-icon p-1.5 text-slate-500 rounded-lg cursor-pointer"
+            className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1038,11 +1038,11 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({
                 className="well-3d w-full py-6 px-4 border-2 border-dashed border-[#CBD8E8] hover:border-sky-400 rounded-2xl text-center transition-colors cursor-pointer"
               >
                 {mediaType === 'video' ? (
-                  <Video className="w-5 h-5 text-sky-600 mx-auto mb-1.5" />
+                  <Video className="w-5 h-5 text-sky-600 dark:text-sky-400 mx-auto mb-1.5" />
                 ) : (
-                  <Upload className="w-5 h-5 text-sky-600 mx-auto mb-1.5" />
+                  <Upload className="w-5 h-5 text-sky-600 dark:text-sky-400 mx-auto mb-1.5" />
                 )}
-                <p className="text-xs font-semibold text-slate-800">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                   {selectedFile
                     ? selectedFile.name
                     : `Choose ${
@@ -1053,7 +1053,7 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({
                           : 'Image (JPG/PNG/WebP)'
                       }`}
                 </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {selectedFile
                     ? `${(selectedFile.size / (1024 * 1024) >= 1
                         ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB`
@@ -1067,7 +1067,7 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({
           ) : (
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Public HTTPS URL</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Public HTTPS URL</label>
                 <input
                   type="url"
                   value={mediaUrl}
@@ -1083,7 +1083,7 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">File Name (Optional)</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">File Name (Optional)</label>
                 <input
                   type="text"
                   value={mediaName}
@@ -1102,7 +1102,7 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({
           )}
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">Caption (Optional)</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Caption (Optional)</label>
             <input
               type="text"
               value={caption}
@@ -1113,16 +1113,16 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({
           </div>
 
           {error && (
-            <div className="px-3 py-2 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+            <div className="px-3 py-2 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl text-xs text-red-700 dark:text-rose-300">
               {error}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6EDF6]">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
             <button
               type="button"
               onClick={onClose}
-              className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer"
+              className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 rounded-xl cursor-pointer"
             >
               Cancel
             </button>

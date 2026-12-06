@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -31,6 +32,22 @@
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
+}
+
+:root {
+  --chart-grid: #E6EDF6;
+  --chart-tick: #64748B;
+  --chart-tooltip-bg: #FFFFFF;
+  --chart-tooltip-border: #DCE7F4;
+  --chart-tooltip-text: #0F172A;
+}
+
+.dark {
+  --chart-grid: rgba(148, 163, 184, 0.14);
+  --chart-tick: #94A3B8;
+  --chart-tooltip-bg: #11192A;
+  --chart-tooltip-border: rgba(148, 163, 184, 0.22);
+  --chart-tooltip-text: #F1F5F9;
 }
 
 .tabular-nums {
@@ -503,6 +520,276 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ============================================================================
+   OBSIDIAN DARK 3D SCULPTED DESIGN SYSTEM (Default Dark Theme)
+   Every card, rail, input, tab, and button matches the physical 3D bevel,
+   specular top rim, solid extrusion shelf, and spring-press feel.
+   ============================================================================ */
+
+.dark {
+  color-scheme: dark;
+}
+
+.dark body {
+  background-color: #070B14;
+  background-image:
+    radial-gradient(circle at 10% 0%, rgba(16, 185, 129, 0.11) 0%, transparent 38%),
+    radial-gradient(circle at 90% 4%, rgba(14, 165, 233, 0.13) 0%, transparent 42%),
+    radial-gradient(circle at 50% 100%, rgba(99, 102, 241, 0.08) 0%, transparent 46%);
+  color: #E2E8F0;
+}
+
+/* Dark Sculpted 3D Card (Extruded Obsidian Slab with Specular Top Bevel) */
+.dark .card-3d {
+  background: linear-gradient(180deg, #172136 0%, #11192A 62%, #0C1220 100%);
+  border: 1px solid rgba(51, 71, 107, 0.72);
+  color: #E2E8F0;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1.5px 0 rgba(2, 6, 16, 0.75),
+    0 4px 0 #040711,
+    0 14px 30px -10px rgba(0, 0, 0, 0.7),
+    0 3px 8px -2px rgba(0, 0, 0, 0.45);
+}
+
+/* Dark Interactive 3D Sculpted Card (Hover Lift + Rim Glow + Physical Ledge) */
+.dark .card-3d-lift {
+  background: linear-gradient(180deg, #1A253D 0%, #121B2E 62%, #0D1423 100%);
+  border: 1px solid rgba(56, 78, 118, 0.78);
+  color: #E2E8F0;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1.5px 0 rgba(2, 6, 16, 0.8),
+    0 4.5px 0 #040711,
+    0 16px 32px -10px rgba(0, 0, 0, 0.72),
+    0 3px 10px -2px rgba(0, 0, 0, 0.48);
+}
+
+.dark .card-3d-lift:hover {
+  transform: translateY(-2.5px);
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1.5px 0 rgba(2, 6, 16, 0.85),
+    0 7px 0 #03060E,
+    0 22px 42px -12px rgba(2, 132, 199, 0.28),
+    0 6px 14px -4px rgba(0, 0, 0, 0.58);
+}
+
+/* Dark Recessed 3D Well Sub-Surface */
+.dark .well-3d {
+  background: linear-gradient(180deg, #0A101E 0%, #0E1627 100%);
+  border: 1px solid rgba(38, 54, 84, 0.85);
+  color: #CBD5E1;
+  box-shadow:
+    inset 0 2.5px 6px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Dark Sculpted Sidebar Rail & Topbar */
+.dark .rail-3d {
+  background: linear-gradient(180deg, #101728 0%, #0A101D 100%);
+  border-color: rgba(38, 54, 84, 0.85);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.05),
+    6px 0 28px -10px rgba(0, 0, 0, 0.72);
+}
+
+.dark .topbar-3d {
+  background: linear-gradient(180deg, #131C30 0%, #0D1424 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 4px 0 #050812,
+    0 10px 26px -10px rgba(0, 0, 0, 0.65);
+}
+
+/* Dark 4D Anodized Ceramic Secondary Button */
+.dark .btn-4d-white {
+  color: #E2E8F0;
+  background: linear-gradient(180deg, #24324D 0%, #192338 62%, #121A2C 100%);
+  border: 1px solid rgba(71, 95, 138, 0.78);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(3, 7, 18, 0.7),
+    0 3.5px 0 #050914,
+    0 9px 18px -5px rgba(0, 0, 0, 0.6);
+}
+
+.dark .btn-4d-white:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #F8FAFC;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(3, 7, 18, 0.75),
+    0 5px 0 #040711,
+    0 14px 24px -6px rgba(14, 165, 233, 0.3);
+}
+
+.dark .btn-4d-white:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.5),
+    0 1px 0 #050914;
+}
+
+/* Dark 4D Tactile Icon Button */
+.dark .btn-4d-icon {
+  color: #CBD5E1;
+  background: linear-gradient(180deg, #1E2B44 0%, #141D30 100%);
+  border: 1px solid rgba(64, 86, 126, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2.5px 0 #050914,
+    0 6px 12px -4px rgba(0, 0, 0, 0.55);
+}
+
+.dark .btn-4d-icon:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #38BDF8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 3.5px 0 #040711,
+    0 8px 16px -4px rgba(14, 165, 233, 0.32);
+}
+
+.dark .btn-4d-icon:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.45),
+    0 0.5px 0 #050914;
+}
+
+/* Dark 3D Navigation Tabs */
+.dark .nav-tab-3d {
+  color: #94A3B8;
+}
+
+.dark .nav-tab-3d:hover {
+  color: #F8FAFC;
+  background: linear-gradient(180deg, #1C2740 0%, #141D31 100%);
+  border-color: rgba(65, 89, 130, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 3px 0 #050812,
+    0 8px 16px -6px rgba(0, 0, 0, 0.6);
+}
+
+.dark .nav-tab-3d-active {
+  background: linear-gradient(180deg, #1D2D49 0%, #142038 100%);
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  color: #E0F2FE;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(2, 6, 16, 0.7),
+    0 3.5px 0 #040711,
+    0 12px 24px -8px rgba(14, 165, 233, 0.35);
+}
+
+.dark .nav-icon-pod {
+  background: linear-gradient(180deg, #1D2A42 0%, #121B2E 100%);
+  border-color: rgba(64, 86, 126, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2.5px 0 #050812,
+    0 4px 8px -2px rgba(0, 0, 0, 0.5);
+}
+
+/* Dark Segmented 3D Filter Track & Active Tab */
+.dark .segmented-3d-track {
+  background: linear-gradient(180deg, #090E1B 0%, #0E1627 100%);
+  border: 1px solid rgba(45, 64, 98, 0.85);
+  box-shadow:
+    inset 0 2.5px 5px rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.dark .segmented-3d-tab {
+  color: #94A3B8;
+}
+
+.dark .segmented-3d-tab:hover {
+  color: #F1F5F9;
+}
+
+.dark .segmented-3d-tab-active {
+  color: #E0F2FE;
+  background: linear-gradient(180deg, #21304C 0%, #162136 100%);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.16),
+    0 2.5px 0 #050812,
+    0 6px 14px -4px rgba(14, 165, 233, 0.32);
+}
+
+/* Dark Recessed 3D Inputs & Selects */
+.dark .input-3d {
+  color: #F1F5F9;
+  background: linear-gradient(180deg, #0A101E 0%, #0F172A 100%);
+  border: 1px solid rgba(51, 71, 107, 0.88);
+  box-shadow:
+    inset 0 2.5px 5px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.dark .input-3d::placeholder {
+  color: #64748B;
+}
+
+.dark .input-3d:focus {
+  background: #0F172A;
+  border-color: #38BDF8;
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.45),
+    0 0 0 3px rgba(56, 189, 248, 0.22),
+    0 6px 16px -4px rgba(14, 165, 233, 0.25);
+}
+
+.dark select option {
+  background-color: #0F172A;
+  color: #F1F5F9;
+}
+
+/* Dark Sculpted 3D Modal */
+.dark .modal-3d {
+  background: linear-gradient(180deg, #182339 0%, #101829 100%);
+  border: 1px solid rgba(64, 88, 130, 0.8);
+  color: #E2E8F0;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.15),
+    0 5px 0 #040711,
+    0 32px 64px -14px rgba(0, 0, 0, 0.85),
+    0 10px 24px -8px rgba(0, 0, 0, 0.65);
+}
+
+/* Dark Mobile Bottom Navigation Bar */
+.dark .mobile-bottom-nav {
+  background: rgba(11, 17, 32, 0.94);
+  border-top: 1px solid rgba(45, 64, 98, 0.85);
+  box-shadow: 0 -10px 28px -10px rgba(0, 0, 0, 0.78);
+}
+
+/* Dark Mode Subtle Custom Scrollbar */
+.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: #090E1B;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #24324D;
+  border-radius: 9999px;
+  border: 2px solid #090E1B;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #33476B;
 }
 
 /* ============================================================================

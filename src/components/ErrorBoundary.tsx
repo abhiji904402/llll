@@ -32,13 +32,13 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render(): React.ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F4F8FC] flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-white border border-[#E2EBF5] rounded-xl p-8">
-            <div className="flex items-center gap-3 text-red-600 mb-3">
+        <div className="min-h-screen bg-[#F4F8FC] dark:bg-[#0B1222] flex items-center justify-center p-6">
+          <div className="max-w-lg w-full bg-white dark:bg-[#11192A] border border-[#E2EBF5] dark:border-slate-800/80 rounded-xl p-8">
+            <div className="flex items-center gap-3 text-red-600 dark:text-rose-400 mb-3">
               <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h2 className="text-lg font-semibold text-slate-900">Workspace Sync Interrupted</h2>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Workspace Sync Interrupted</h2>
             </div>
-            <p className="text-sm text-slate-600 leading-relaxed mb-6 break-words">
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6 break-words">
               {this.state.message}
             </p>
             <button

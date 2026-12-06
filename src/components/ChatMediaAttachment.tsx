@@ -236,19 +236,19 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
   // No media URL available (e.g., older messages received before media ID syncing)
   if (!rawMediaUrl) {
     return (
-      <div className="mb-2 p-2.5 bg-slate-900/5 border border-slate-200/90 rounded-xl text-xs text-slate-700 flex items-center gap-2.5">
+      <div className="mb-2 p-2.5 bg-slate-900/5 border border-slate-200/90 rounded-xl text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2.5">
         {msg.type === 'video' ? (
-          <Film className="w-5 h-5 text-sky-600 shrink-0" />
+          <Film className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
         ) : msg.type === 'image' ? (
-          <FileImage className="w-5 h-5 text-emerald-600 shrink-0" />
+          <FileImage className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
         ) : msg.type === 'audio' ? (
-          <Mic className="w-5 h-5 text-amber-600 shrink-0" />
+          <Mic className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
         ) : (
-          <FileText className="w-5 h-5 text-sky-600 shrink-0" />
+          <FileText className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
         )}
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-slate-800 truncate">{fileName}</p>
-          <p className="text-[10px] text-slate-500">
+          <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">{fileName}</p>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">
             Earlier media message (before media sync) — new files sent by customers will load, play, and download here.
           </p>
         </div>
@@ -259,11 +259,11 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
   // Loading state while fetching authenticated media bytes from Meta proxy
   if (loading) {
     return (
-      <div className="mb-2 p-3 bg-white/80 border border-[#E2EBF5] rounded-xl flex items-center gap-2.5 text-xs text-slate-600 min-w-[220px]">
-        <Loader2 className="w-4 h-4 animate-spin text-sky-600 shrink-0" />
+      <div className="mb-2 p-3 bg-white/80 dark:bg-[#11192A]/80 border border-[#E2EBF5] dark:border-slate-800/80 rounded-xl flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-400 min-w-[220px]">
+        <Loader2 className="w-4 h-4 animate-spin text-sky-600 dark:text-sky-400 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-slate-800 truncate">{fileName}</p>
-          <p className="text-[10px] text-slate-500">Loading WhatsApp media...</p>
+          <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">{fileName}</p>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">Loading WhatsApp media...</p>
         </div>
       </div>
     );
@@ -272,16 +272,16 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
   // Error state with instant Retry button
   if (loadError || !resolvedUrl) {
     return (
-      <div className="mb-2 p-2.5 bg-amber-50/90 border border-amber-200 rounded-xl flex items-center gap-2.5 text-xs text-amber-900 min-w-[220px]">
-        <FileText className="w-4 h-4 text-amber-600 shrink-0" />
+      <div className="mb-2 p-2.5 bg-amber-50/90 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-500/40 rounded-xl flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200 min-w-[220px]">
+        <FileText className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold truncate">{fileName}</p>
-          <p className="text-[10px] text-amber-700 truncate">{loadError || 'Unable to load file'}</p>
+          <p className="text-[10px] text-amber-700 dark:text-amber-400 truncate">{loadError || 'Unable to load file'}</p>
         </div>
         <button
           type="button"
           onClick={() => setRetryTick((n) => n + 1)}
-          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 rounded-md shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-white dark:bg-[#11192A] border border-amber-300 dark:border-amber-500/45 text-amber-800 dark:text-amber-300 hover:bg-amber-100 rounded-md shrink-0 cursor-pointer"
         >
           <RefreshCw className="w-3 h-3" />
           Retry
@@ -297,7 +297,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
         <button
           type="button"
           onClick={() => void handleOpenInChat()}
-          className="block group relative overflow-hidden rounded-xl border border-[#E2EBF5] bg-slate-100 cursor-pointer text-left"
+          className="block group relative overflow-hidden rounded-xl border border-[#E2EBF5] dark:border-slate-800/80 bg-slate-100 dark:bg-slate-800/80 cursor-pointer text-left"
           title="Click to view full size in chat"
         >
           <img
@@ -311,7 +311,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
           </span>
         </button>
         <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-slate-600 truncate font-medium">
+          <span className="text-slate-600 dark:text-slate-400 truncate font-medium">
             {fileName}
             {resolvedSize > 0 ? ` · ${formatFileSize(resolvedSize)}` : ''}
           </span>
@@ -319,7 +319,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
             <button
               type="button"
               onClick={() => void handleOpenInChat()}
-              className="text-sky-700 hover:text-sky-800 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+              className="text-sky-700 dark:text-sky-300 hover:text-sky-800 dark:hover:text-sky-300 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
             >
               <Eye className="w-3 h-3" />
               View
@@ -327,7 +327,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
             <button
               type="button"
               onClick={(e) => void handleDownload(e)}
-              className="text-emerald-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+              className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-300 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
             >
               <Download className="w-3 h-3" />
               Download
@@ -347,10 +347,10 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
           playsInline
           preload="metadata"
           src={resolvedUrl}
-          className="w-72 max-w-full max-h-64 rounded-xl border border-[#E2EBF5] bg-slate-950 mb-1.5"
+          className="w-72 max-w-full max-h-64 rounded-xl border border-[#E2EBF5] dark:border-slate-800/80 bg-slate-950 mb-1.5"
         />
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-slate-700 truncate font-medium">
+          <span className="text-slate-700 dark:text-slate-300 truncate font-medium">
             {fileName}
             {resolvedSize > 0 ? ` · ${formatFileSize(resolvedSize)}` : ''}
           </span>
@@ -358,7 +358,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
             <button
               type="button"
               onClick={() => void handleOpenInChat()}
-              className="text-sky-700 hover:text-sky-800 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+              className="text-sky-700 dark:text-sky-300 hover:text-sky-800 dark:hover:text-sky-300 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
             >
               <Maximize2 className="w-3 h-3" />
               Expand
@@ -366,7 +366,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
             <button
               type="button"
               onClick={(e) => void handleDownload(e)}
-              className="text-emerald-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+              className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-300 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
             >
               <Download className="w-3 h-3" />
               Download
@@ -383,14 +383,14 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
       <div className="mb-2 min-w-[230px] space-y-1.5">
         <audio controls preload="metadata" src={resolvedUrl} className="w-full h-9" />
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-slate-600 truncate font-medium">
+          <span className="text-slate-600 dark:text-slate-400 truncate font-medium">
             {fileName}
             {resolvedSize > 0 ? ` · ${formatFileSize(resolvedSize)}` : ''}
           </span>
           <button
             type="button"
             onClick={(e) => void handleDownload(e)}
-            className="text-emerald-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+            className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-300 font-semibold inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
           >
             <Download className="w-3 h-3" />
             Download
@@ -413,15 +413,15 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
     : FileText;
 
   return (
-    <div className="flex items-center gap-2.5 p-2.5 mb-2 bg-white/90 border border-[#E2EBF5] rounded-xl min-w-[240px]">
-      <div className="w-9 h-9 rounded-lg bg-sky-50 border border-sky-100 flex items-center justify-center shrink-0">
-        <IconComp className="w-5 h-5 text-sky-600" />
+    <div className="flex items-center gap-2.5 p-2.5 mb-2 bg-white/90 dark:bg-[#11192A]/90 border border-[#E2EBF5] dark:border-slate-800/80 rounded-xl min-w-[240px]">
+      <div className="w-9 h-9 rounded-lg bg-sky-50 dark:bg-sky-950/45 border border-sky-100 dark:border-sky-500/30 flex items-center justify-center shrink-0">
+        <IconComp className="w-5 h-5 text-sky-600 dark:text-sky-400" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-slate-800 truncate" title={fileName}>
+        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate" title={fileName}>
           {fileName}
         </p>
-        <p className="text-[10px] text-slate-500">
+        <p className="text-[10px] text-slate-500 dark:text-slate-400">
           {badgeLabel}
           {resolvedSize > 0 ? ` · ${formatFileSize(resolvedSize)}` : ''}
         </p>
@@ -430,7 +430,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
         <button
           type="button"
           onClick={() => void handleOpenInChat()}
-          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-md cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/45 hover:bg-sky-100 dark:hover:bg-sky-900/55 rounded-md cursor-pointer"
           title="Open file in chat"
         >
           <Eye className="w-3 h-3" />
@@ -439,7 +439,7 @@ export const ChatMediaAttachment: React.FC<ChatMediaAttachmentProps> = ({
         <button
           type="button"
           onClick={(e) => void handleDownload(e)}
-          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-md cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 rounded-md cursor-pointer"
           title="Download file"
         >
           <Download className="w-3 h-3" />
@@ -476,25 +476,25 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ preview, o
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+        className="w-full max-w-4xl max-h-[90vh] bg-white dark:bg-[#11192A] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-[#0E1626]">
           <div className="min-w-0 flex items-center gap-2.5">
             {preview.kind === 'video' ? (
-              <FileVideo className="w-4 h-4 text-sky-600 shrink-0" />
+              <FileVideo className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
             ) : preview.kind === 'audio' ? (
-              <FileAudio className="w-4 h-4 text-amber-600 shrink-0" />
+              <FileAudio className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             ) : preview.kind === 'image' ? (
-              <FileImage className="w-4 h-4 text-emerald-600 shrink-0" />
+              <FileImage className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             ) : (
-              <FileText className="w-4 h-4 text-sky-600 shrink-0" />
+              <FileText className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
             )}
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                 {preview.fileName}
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {preview.mimeType || preview.kind.toUpperCase()}
                 {preview.size ? ` · ${formatFileSize(preview.size)}` : ''}
               </p>
@@ -514,7 +514,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ preview, o
               href={preview.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-[#11192A] border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800/75 rounded-lg"
             >
               New Tab
               <ExternalLink className="w-3.5 h-3.5" />
@@ -522,7 +522,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ preview, o
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 rounded-lg cursor-pointer"
+              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/70 rounded-lg cursor-pointer"
               aria-label="Close preview"
             >
               <X className="w-4 h-4" />
@@ -550,9 +550,9 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ preview, o
           )}
 
           {preview.kind === 'audio' && (
-            <div className="w-full max-w-md bg-white rounded-xl p-6 text-center space-y-4">
-              <FileAudio className="w-10 h-10 text-amber-600 mx-auto" />
-              <p className="text-sm font-semibold text-slate-800 break-all">{preview.fileName}</p>
+            <div className="w-full max-w-md bg-white dark:bg-[#11192A] rounded-xl p-6 text-center space-y-4">
+              <FileAudio className="w-10 h-10 text-amber-600 dark:text-amber-400 mx-auto" />
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 break-all">{preview.fileName}</p>
               <audio controls autoPlay src={preview.url} className="w-full" />
             </div>
           )}
@@ -561,14 +561,14 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ preview, o
             <iframe
               src={preview.url}
               title={preview.fileName}
-              className="w-full h-[75vh] bg-white rounded-lg border-0"
+              className="w-full h-[75vh] bg-white dark:bg-[#11192A] rounded-lg border-0"
             />
           )}
 
           {preview.kind === 'text' && (
-            <div className="w-full h-[75vh] bg-white rounded-lg p-4 overflow-auto">
+            <div className="w-full h-[75vh] bg-white dark:bg-[#11192A] rounded-lg p-4 overflow-auto">
               {preview.textContent !== undefined ? (
-                <pre className="text-xs font-mono text-slate-800 whitespace-pre-wrap break-words">
+                <pre className="text-xs font-mono text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">
                   {preview.textContent}
                 </pre>
               ) : (
@@ -583,18 +583,18 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ preview, o
           )}
 
           {preview.kind === 'other' && (
-            <div className="w-full max-w-md bg-white rounded-xl p-6 text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center mx-auto">
-                <FileText className="w-7 h-7 text-sky-600" />
+            <div className="w-full max-w-md bg-white dark:bg-[#11192A] rounded-xl p-6 text-center space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-sky-50 dark:bg-sky-950/45 border border-sky-100 dark:border-sky-500/30 flex items-center justify-center mx-auto">
+                <FileText className="w-7 h-7 text-sky-600 dark:text-sky-400" />
               </div>
               <div>
-                <p className="text-sm font-bold text-slate-900 break-all">{preview.fileName}</p>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 break-all">{preview.fileName}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {preview.mimeType || 'File attachment'}
                   {preview.size ? ` · ${formatFileSize(preview.size)}` : ''}
                 </p>
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Download or open this file in a new tab to view it in its native app.
               </p>
               <div className="flex items-center justify-center gap-2 pt-1">
@@ -610,7 +610,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({ preview, o
                   href={preview.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/45 hover:bg-sky-100 dark:hover:bg-sky-900/55 rounded-lg"
                 >
                   Open File
                   <ExternalLink className="w-3.5 h-3.5" />

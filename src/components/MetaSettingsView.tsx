@@ -501,10 +501,10 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
       <div className="card-3d-lift rounded-2xl px-6 py-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-sky-900">
+            <p className="text-xs font-bold text-sky-900 dark:text-sky-200">
               Meta Webhook Callback URL
             </p>
-            <p className="text-sm font-mono text-slate-900 mt-1 break-all">{publicWebhookUrl}</p>
+            <p className="text-sm font-mono text-slate-900 dark:text-slate-100 mt-1 break-all">{publicWebhookUrl}</p>
           </div>
           <button
             type="button"
@@ -516,14 +516,14 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           </button>
         </div>
         {webhookLog.reachability && !webhookLog.reachability.reachable && (
-          <div className="px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-900 space-y-1">
+          <div className="px-3.5 py-2.5 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl text-xs text-red-900 dark:text-rose-200 space-y-1">
             <p className="font-bold flex items-center gap-1.5">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-red-600 dark:text-rose-400 shrink-0" />
               Incoming Messages Blocked on This Preview URL (HTTP {webhookLog.reachability.httpStatus || 'Blocked'})
             </p>
             <p className="text-[11px] leading-relaxed">{webhookLog.reachability.detail}</p>
             {webhookLog.reachability.fix && (
-              <p className="text-[11px] font-semibold text-red-950">{webhookLog.reachability.fix}</p>
+              <p className="text-[11px] font-semibold text-red-950 dark:text-rose-100">{webhookLog.reachability.fix}</p>
             )}
           </div>
         )}
@@ -531,16 +531,16 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           serverStatus.nameStatus &&
           serverStatus.nameStatus !== 'APPROVED' &&
           serverStatus.nameStatus !== 'AVAILABLE_WITHOUT_REVIEW' && (
-            <div className="px-3.5 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 space-y-1.5">
+            <div className="px-3.5 py-2.5 bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-500/40 rounded-xl text-xs text-amber-950 dark:text-amber-100 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-bold flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   Meta Display Name Approval Required ({serverStatus.nameStatus})
                 </p>
                 <button
                   type="button"
                   onClick={() => void handleOpenEditCredentials()}
-                  className="btn-4d-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 rounded-lg cursor-pointer whitespace-nowrap"
+                  className="btn-4d-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:text-amber-200 rounded-lg cursor-pointer whitespace-nowrap"
                 >
                   Switch Phone Number ID
                 </button>
@@ -566,19 +566,19 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
         onSubmit={(e) => void handleSave(e)}
         className="card-3d rounded-2xl p-6 space-y-5"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#E6EDF6] pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#E6EDF6] dark:border-slate-800/80 pb-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Meta WhatsApp Cloud API Configuration
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Connect directly to Meta Graph API <span className="font-mono">v21.0</span> with zero
               third-party BSP middleware. Secrets remain strictly server-side.
             </p>
           </div>
           <span
             className={`text-xs font-mono font-semibold shrink-0 ${
-              serverStatus?.mode === 'live' ? 'text-emerald-700' : 'text-sky-700'
+              serverStatus?.mode === 'live' ? 'text-emerald-700 dark:text-emerald-300' : 'text-sky-700 dark:text-sky-300'
             }`}
           >
             {serverStatus?.mode === 'live' ? 'LIVE META API' : 'SIMULATOR MODE'}
@@ -590,16 +590,16 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           <div
             className={`p-3.5 rounded-xl border text-xs space-y-2 ${
               serverStatus.mode === 'live'
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                : 'well-3d text-slate-700'
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
+                : 'well-3d text-slate-700 dark:text-slate-300'
             }`}
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="font-semibold flex items-center gap-1.5">
                 {serverStatus.mode === 'live' ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 ) : (
-                  <KeyRound className="w-4 h-4 text-sky-600 shrink-0" />
+                  <KeyRound className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
                 )}
                 {serverStatus.source === 'env'
                   ? 'Auto-loaded from Server Secrets (.env) & synced across all tabs'
@@ -608,7 +608,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                   : 'Waiting for Server Secrets or manual configuration'}
               </span>
               {serverStatus.displayPhoneNumber && (
-                <span className="font-mono text-[11px] font-semibold text-emerald-800">
+                <span className="font-mono text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
                   {serverStatus.displayPhoneNumber}
                   {serverStatus.verifiedName ? ` · ${serverStatus.verifiedName}` : ''}
                 </span>
@@ -625,12 +625,12 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="flex items-center gap-1.5 bg-white border border-[#E6EDF6] rounded-lg px-2 py-1 shadow-[inset_0_1px_0_#fff]"
+                  className="flex items-center gap-1.5 bg-white dark:bg-[#11192A] border border-[#E6EDF6] dark:border-slate-800/80 rounded-lg px-2 py-1 shadow-[inset_0_1px_0_#fff] dark:shadow-none"
                 >
-                  <span className={item.ok ? 'text-emerald-600 font-bold' : 'text-slate-400'}>
+                  <span className={item.ok ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 dark:text-slate-500'}>
                     {item.ok ? '✓' : '—'}
                   </span>
-                  <span className={item.ok ? 'text-slate-800' : 'text-slate-400'}>
+                  <span className={item.ok ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400 dark:text-slate-500'}>
                     {item.label}
                   </span>
                 </div>
@@ -644,26 +644,26 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           <div className="space-y-4">
             <div className="well-3d grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl text-xs">
               <div>
-                <span className="text-[11px] text-slate-500 block">Phone Number ID</span>
-                <span className="font-mono font-semibold text-slate-900">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Phone Number ID</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                   {serverStatus?.phoneNumberId || '—'}
                 </span>
               </div>
               <div>
-                <span className="text-[11px] text-slate-500 block">WABA ID</span>
-                <span className="font-mono font-semibold text-slate-900">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">WABA ID</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                   {serverStatus?.wabaId || '—'}
                 </span>
               </div>
               <div>
-                <span className="text-[11px] text-slate-500 block">Access Token</span>
-                <span className="font-mono text-emerald-700 font-semibold">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Access Token</span>
+                <span className="font-mono text-emerald-700 dark:text-emerald-300 font-semibold">
                   {serverStatus?.maskedAccessToken || 'Configured'}
                 </span>
               </div>
               <div>
-                <span className="text-[11px] text-slate-500 block">Verify Token &amp; App Secret</span>
-                <span className="font-mono text-slate-800">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Verify Token &amp; App Secret</span>
+                <span className="font-mono text-slate-800 dark:text-slate-200">
                   {serverStatus?.maskedVerifyToken || 'Active'} ·{' '}
                   {serverStatus?.hasAppSecret ? serverStatus.maskedAppSecret : 'Optional'}
                 </span>
@@ -671,12 +671,12 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
             </div>
 
             {/* Round-Robin Routing Setting */}
-            <div className="pt-3 border-t border-[#E2EBF5] flex items-center justify-between">
+            <div className="pt-3 border-t border-[#E2EBF5] dark:border-slate-800/80 flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-slate-800">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                   Smart Round-Robin Auto-Assignment
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Automatically route incoming unassigned WhatsApp chats to online agents.
                 </p>
               </div>
@@ -690,12 +690,12 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E6EDF6]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E6EDF6] dark:border-slate-800/80">
               <button
                 type="button"
                 disabled={testing}
                 onClick={() => void handleTestConnection()}
-                className="btn-4d-white inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap"
+                className="btn-4d-white inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
                 {testing ? 'Querying Graph API v21.0...' : 'Test Connection'}
@@ -705,9 +705,9 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                 type="button"
                 disabled={loadingReveal}
                 onClick={() => void handleOpenEditCredentials()}
-                className="btn-4d-white inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+                className="btn-4d-white inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
               >
-                <Pencil className="w-3.5 h-3.5 text-sky-600" />
+                <Pencil className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                 {loadingReveal ? 'Loading saved values...' : 'View / Edit Credentials'}
               </button>
             </div>
@@ -716,13 +716,13 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           <div className="space-y-4">
             {isConfigured && (
               <div className="flex items-center justify-between gap-2 pb-1">
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   All active values are pre-filled below. Click the eye icon to reveal any secret.
                 </p>
                 <button
                   type="button"
                   onClick={handleCloseEditCredentials}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                   Hide Form
@@ -732,7 +732,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Phone Number ID
                 </label>
                 <input
@@ -745,7 +745,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   WhatsApp Business Account (WABA) ID
                 </label>
                 <input
@@ -759,7 +759,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Permanent System User Access Token
               </label>
               <div className="relative">
@@ -773,7 +773,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAccessToken((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                   title={showAccessToken ? 'Hide Access Token' : 'Show Access Token'}
                 >
                   {showAccessToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -783,7 +783,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Webhook Verify Token
                 </label>
                 <div className="relative">
@@ -797,7 +797,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowVerifyToken((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                     title={showVerifyToken ? 'Hide Verify Token' : 'Show Verify Token'}
                   >
                     {showVerifyToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -806,7 +806,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   App Secret (<span className="font-mono">X-Hub-Signature-256</span>)
                 </label>
                 <div className="relative">
@@ -820,7 +820,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAppSecret((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                     title={showAppSecret ? 'Hide App Secret' : 'Show App Secret'}
                   >
                     {showAppSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -830,12 +830,12 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
             </div>
 
             {/* Round-Robin Routing Setting */}
-            <div className="pt-3 border-t border-[#E6EDF6] flex items-center justify-between">
+            <div className="pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-slate-800">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                   Smart Round-Robin Auto-Assignment
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Automatically route incoming unassigned WhatsApp chats to online agents.
                 </p>
               </div>
@@ -849,12 +849,12 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E6EDF6]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E6EDF6] dark:border-slate-800/80">
               <button
                 type="button"
                 disabled={testing}
                 onClick={() => void handleTestConnection()}
-                className="btn-4d-white inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap"
+                className="btn-4d-white inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
                 {testing ? 'Querying Graph API v21.0...' : 'Test Connection'}
@@ -865,7 +865,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={handleCloseEditCredentials}
-                    className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-700 rounded-xl cursor-pointer"
+                    className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -888,31 +888,31 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           <div
             className={`p-4 rounded-xl border text-xs space-y-2 ${
               testResult.ok
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                : 'bg-red-50 border-red-200 text-red-900'
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
+                : 'bg-red-50 dark:bg-rose-950/45 border-red-200 dark:border-rose-500/40 text-red-900 dark:text-rose-200'
             }`}
           >
             <div className="flex items-center gap-2 font-semibold">
               {testResult.ok ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-red-600" />
+                <AlertCircle className="w-4 h-4 text-red-600 dark:text-rose-400" />
               )}
               <span>{testResult.message}</span>
             </div>
             {testResult.ok && (
               <div className="grid grid-cols-3 gap-3 pt-2 border-t border-emerald-200/70 font-mono text-[11px]">
                 <div>
-                  <span className="text-slate-500 block font-sans">Business Number</span>
+                  <span className="text-slate-500 dark:text-slate-400 block font-sans">Business Number</span>
                   <span className="font-semibold">{testResult.displayPhoneNumber}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block font-sans">Status</span>
+                  <span className="text-slate-500 dark:text-slate-400 block font-sans">Status</span>
                   <span className="font-semibold">{testResult.status}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block font-sans">Quality Rating</span>
-                  <span className="font-semibold text-emerald-700">{testResult.qualityRating}</span>
+                  <span className="text-slate-500 dark:text-slate-400 block font-sans">Quality Rating</span>
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">{testResult.qualityRating}</span>
                 </div>
               </div>
             )}
@@ -920,17 +920,17 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
         )}
 
         {/* Live Message & Call Troubleshooter */}
-        <div className="pt-5 border-t border-[#E6EDF6] space-y-3">
+        <div className="pt-5 border-t border-[#E6EDF6] dark:border-slate-800/80 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2.5">
-              <span className="nav-icon-pod text-sky-600">
+              <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
                 <Stethoscope className="w-4 h-4" />
               </span>
               <div>
-                <h3 className="text-xs font-bold text-slate-900">
+                <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                   Live WhatsApp Message Troubleshooter
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Checks Meta credentials, recipient format, approved templates, webhook reachability, and sends a real test template.
                 </p>
               </div>
@@ -949,7 +949,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
               type="button"
               disabled={diagRunning}
               onClick={() => void handleRunDiagnostics(false)}
-              className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <Stethoscope className="w-3.5 h-3.5" />
               {diagRunning ? 'Checking...' : 'Check Setup'}
@@ -972,10 +972,10 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                   key={chk.id}
                   className={`p-3 rounded-xl border text-xs space-y-1 ${
                     chk.status === 'pass'
-                      ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
                       : chk.status === 'warn'
-                      ? 'bg-amber-50/80 border-amber-200 text-amber-950'
-                      : 'bg-red-50 border-red-200 text-red-950'
+                      ? 'bg-amber-50/80 border-amber-200 dark:border-amber-500/40 text-amber-950 dark:text-amber-100'
+                      : 'bg-red-50 dark:bg-rose-950/45 border-red-200 dark:border-rose-500/40 text-red-950 dark:text-rose-100'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 font-semibold">
@@ -999,16 +999,16 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
 
       {/* WhatsApp Business Profile Manager (Meta Graph API Live Sync) */}
       <section className="card-3d rounded-2xl p-6 space-y-4">
-        <div className="flex items-start justify-between gap-3 border-b border-[#E6EDF6] pb-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="nav-icon-pod text-sky-600">
+            <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
               <Building2 className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 WhatsApp Business Profile (Meta Live)
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Edit your public WhatsApp Business bio, description, address, email, and website directly from VoxCloud.
               </p>
             </div>
@@ -1017,7 +1017,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
             type="button"
             disabled={profileLoading}
             onClick={() => void loadBusinessProfile()}
-            className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-sky-700 rounded-xl cursor-pointer disabled:opacity-50 shrink-0"
+            className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer disabled:opacity-50 shrink-0"
           >
             <RefreshCw className={`w-3 h-3 ${profileLoading ? 'animate-spin' : ''}`} />
             {profileLoading ? 'Loading...' : 'Refresh from Meta'}
@@ -1027,8 +1027,8 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-700">About (Short Bio)</label>
-              <span className="text-[10px] font-mono text-slate-400">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">About (Short Bio)</label>
+              <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
                 {profileForm.about.length}/139
               </span>
             </div>
@@ -1043,7 +1043,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">Industry Category</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Industry Category</label>
             <select
               value={profileForm.vertical || 'OTHER'}
               onChange={(e) => setProfileForm((prev) => ({ ...prev, vertical: e.target.value }))}
@@ -1070,8 +1070,8 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
 
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-slate-700">Business Description</label>
-            <span className="text-[10px] font-mono text-slate-400">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Business Description</label>
+            <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
               {profileForm.description.length}/512
             </span>
           </div>
@@ -1087,7 +1087,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">Business Email</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Business Email</label>
             <input
               type="email"
               value={profileForm.email}
@@ -1098,8 +1098,8 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-              <Globe className="w-3 h-3 text-slate-400" />
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+              <Globe className="w-3 h-3 text-slate-400 dark:text-slate-500" />
               Website URL (https://)
             </label>
             <input
@@ -1113,7 +1113,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-slate-700">Business Address</label>
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Business Address</label>
           <input
             type="text"
             maxLength={256}
@@ -1124,7 +1124,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-end pt-2 border-t border-[#E6EDF6]">
+        <div className="flex items-center justify-end pt-2 border-t border-[#E6EDF6] dark:border-slate-800/80">
           <button
             type="button"
             disabled={profileSaving}
@@ -1139,16 +1139,16 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
 
       {/* WhatsApp Business Calling Settings & Toggle (Meta Graph API Live Sync) */}
       <section className="card-3d rounded-2xl p-6 space-y-4">
-        <div className="flex items-start justify-between gap-3 border-b border-[#E6EDF6] pb-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="nav-icon-pod text-sky-600">
+            <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
               <PhoneCall className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 WhatsApp Business Calling (Meta Live)
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Enable or check Meta WhatsApp Business Calling settings for incoming and outbound WebRTC voice calls.
               </p>
             </div>
@@ -1157,7 +1157,7 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
             type="button"
             disabled={callingLoading}
             onClick={() => void loadCallingStatus()}
-            className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-sky-700 rounded-xl cursor-pointer disabled:opacity-50 shrink-0"
+            className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer disabled:opacity-50 shrink-0"
           >
             <RefreshCw className={`w-3 h-3 ${callingLoading ? 'animate-spin' : ''}`} />
             {callingLoading ? 'Checking...' : 'Check Meta Calling'}
@@ -1168,13 +1168,13 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           <div
             className={`p-4 rounded-xl border text-xs space-y-2 ${
               callingStatus.callingStatus === 'ENABLED' || callingStatus.callingStatus === 'SIMULATOR_ENABLED'
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                : 'well-3d text-slate-700'
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
+                : 'well-3d text-slate-700 dark:text-slate-300'
             }`}
           >
             <div className="flex items-center justify-between gap-2 flex-wrap font-semibold">
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 Status: {callingStatus.callingStatus}
               </span>
               <span className="font-mono text-[11px]">
@@ -1185,8 +1185,8 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E6EDF6]">
-          <p className="text-[11px] text-slate-500 max-w-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E6EDF6] dark:border-slate-800/80">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm">
             To make and receive WhatsApp voice calls in VoxCloud, Meta Calling must be enabled on your Phone Number ID.
           </p>
           <div className="flex items-center gap-2">
@@ -1216,12 +1216,12 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
       <aside className="lg:col-span-5 card-3d rounded-2xl p-6 space-y-5">
         <div>
           <div className="flex items-center gap-2.5 mb-1">
-            <span className="nav-icon-pod text-sky-600">
+            <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
               <ShieldCheck className="w-4 h-4" />
             </span>
-            <h3 className="text-sm font-bold text-slate-900">Webhook &amp; 24x7 Deployment Guide</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Webhook &amp; 24x7 Deployment Guide</h3>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Configure your Meta App Dashboard to stream real-time WhatsApp messages, delivery ticks,
             and template approval updates directly to this server.
           </p>
@@ -1229,47 +1229,47 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
 
         <div className="well-3d p-3.5 rounded-xl space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-600">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
               Meta Webhook Callback URL
             </span>
             <button
               type="button"
               onClick={() => void handleCopyWebhook()}
-              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer"
+              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer"
             >
               <Copy className="w-3 h-3" />
               Copy URL
             </button>
           </div>
-          <p className="text-xs font-mono text-slate-900 break-all">
+          <p className="text-xs font-mono text-slate-900 dark:text-slate-100 break-all">
             {serverStatus?.webhookUrl || `${window.location.origin}/webhook`}
           </p>
         </div>
 
-        <ol className="space-y-3 text-xs text-slate-600 list-decimal pl-4 leading-relaxed">
+        <ol className="space-y-3 text-xs text-slate-600 dark:text-slate-400 list-decimal pl-4 leading-relaxed">
           <li>
-            In <strong className="text-slate-900">Meta Business Settings → System Users</strong>,
+            In <strong className="text-slate-900 dark:text-slate-100">Meta Business Settings → System Users</strong>,
             create an Admin System User, assign your WABA asset, and generate a Permanent Token with{' '}
-            <span className="font-mono text-slate-800">whatsapp_business_messaging</span> and{' '}
-            <span className="font-mono text-slate-800">whatsapp_business_management</span> scopes.
+            <span className="font-mono text-slate-800 dark:text-slate-200">whatsapp_business_messaging</span> and{' '}
+            <span className="font-mono text-slate-800 dark:text-slate-200">whatsapp_business_management</span> scopes.
           </li>
           <li>
-            In <strong className="text-slate-900">Meta App Dashboard → WhatsApp → Configuration</strong>,
+            In <strong className="text-slate-900 dark:text-slate-100">Meta App Dashboard → WhatsApp → Configuration</strong>,
             paste the Callback URL above and matching Verify Token, then click{' '}
-            <strong className="text-slate-900">Verify and Save</strong>.
+            <strong className="text-slate-900 dark:text-slate-100">Verify and Save</strong>.
           </li>
           <li>
-            Subscribe to <span className="font-mono text-slate-800">messages</span>,{' '}
-            <span className="font-mono text-slate-800">calls</span>, and{' '}
-            <span className="font-mono text-slate-800">message_template_status_update</span> webhook
+            Subscribe to <span className="font-mono text-slate-800 dark:text-slate-200">messages</span>,{' '}
+            <span className="font-mono text-slate-800 dark:text-slate-200">calls</span>, and{' '}
+            <span className="font-mono text-slate-800 dark:text-slate-200">message_template_status_update</span> webhook
             fields so incoming WhatsApp chats, voice calls, delivery ticks, and template approvals
             stream immediately into VoxCloud.
           </li>
           <li>
-            For 24x7 production hosting on <strong className="text-slate-900">Cloud Run</strong>,{' '}
-            <strong className="text-slate-900">Railway</strong>, or{' '}
-            <strong className="text-slate-900">Render</strong>, copy the keys from{' '}
-            <span className="font-mono text-slate-800">.env.example</span> into your host
+            For 24x7 production hosting on <strong className="text-slate-900 dark:text-slate-100">Cloud Run</strong>,{' '}
+            <strong className="text-slate-900 dark:text-slate-100">Railway</strong>, or{' '}
+            <strong className="text-slate-900 dark:text-slate-100">Render</strong>, copy the keys from{' '}
+            <span className="font-mono text-slate-800 dark:text-slate-200">.env.example</span> into your host
             environment variables—environment values automatically hydrate on boot.
           </li>
         </ol>
@@ -1278,18 +1278,18 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
         <div className="card-3d-lift p-4 rounded-2xl space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Database className="w-4 h-4 text-sky-600" />
-              <span className="text-xs font-bold text-slate-900">
+              <Database className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                 Dual-Database Live Sync
               </span>
             </div>
             <span
               className={`text-[11px] font-mono font-semibold ${
                 rtdbSyncState === 'connected'
-                  ? 'text-emerald-700'
+                  ? 'text-emerald-700 dark:text-emerald-300'
                   : rtdbSyncState === 'permission_denied' || rtdbSyncState === 'error'
-                  ? 'text-amber-700'
-                  : 'text-sky-700'
+                  ? 'text-amber-700 dark:text-amber-400'
+                  : 'text-sky-700 dark:text-sky-300'
               }`}
             >
               {rtdbSyncState === 'connected'
@@ -1301,27 +1301,27 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                 : 'CONNECTING RTDB'}
             </span>
           </div>
-          <div className="space-y-1 text-[11px] text-slate-600 font-mono">
+          <div className="space-y-1 text-[11px] text-slate-600 dark:text-slate-400 font-mono">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-sans text-slate-500">Primary Store:</span>
-              <span className="text-slate-800 truncate">Cloud Firestore (Active)</span>
+              <span className="font-sans text-slate-500 dark:text-slate-400">Primary Store:</span>
+              <span className="text-slate-800 dark:text-slate-200 truncate">Cloud Firestore (Active)</span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-sans text-slate-500">Realtime Mirror:</span>
-              <span className="text-slate-800 truncate">{rtdbFirebaseConfig.projectId} RTDB</span>
+              <span className="font-sans text-slate-500 dark:text-slate-400">Realtime Mirror:</span>
+              <span className="text-slate-800 dark:text-slate-200 truncate">{rtdbFirebaseConfig.projectId} RTDB</span>
             </div>
           </div>
           {rtdbSyncState === 'permission_denied' ? (
-            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed">
+            <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-500/40 rounded-xl p-2.5 leading-relaxed">
               Firestore is active, but <span className="font-mono">{rtdbFirebaseConfig.projectId}</span>{' '}
               Realtime Database returned <span className="font-mono">PERMISSION_DENIED</span>. Allow
               read/write on the <span className="font-mono">/voxcloud</span> path in your Firebase
               Console Realtime Database Rules to enable cross-device mirroring.
             </p>
           ) : rtdbSyncState === 'error' && rtdbSyncError ? (
-            <p className="text-[11px] text-amber-800 leading-relaxed">{rtdbSyncError}</p>
+            <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">{rtdbSyncError}</p>
           ) : (
-            <p className="text-[11px] text-slate-500 leading-relaxed">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
               Chats, contacts, templates, IVR flows, agent presence, and inbound webhook queue sync
               across Firestore and <span className="font-mono">{rtdbFirebaseConfig.projectId}</span>{' '}
               RTDB with zero secrets stored in client databases.
@@ -1333,24 +1333,24 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
         <div className="well-3d p-4 rounded-2xl space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-sky-600" />
-              <span className="text-xs font-bold text-slate-900">Live Webhook Diagnostics</span>
+              <Activity className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100">Live Webhook Diagnostics</span>
             </div>
             <button
               type="button"
               onClick={() => void loadDiagnostics()}
-              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer"
+              className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" />
               Refresh
             </button>
           </div>
-          <p className="text-[11px] text-slate-500 font-mono">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
             Active agent WebSockets: {webhookLog.connectedAgentSockets} · Recent HTTP /webhook hits:{' '}
             {webhookLog.logs.length}
           </p>
           {webhookLog.logs.length === 0 ? (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               No live Meta webhook hits received yet. Verify your public Callback URL and subscribe
               to <span className="font-mono">messages</span>, <span className="font-mono">calls</span>, and{' '}
               <span className="font-mono">message_template_status_update</span> in Meta Developer Portal.
@@ -1363,35 +1363,35 @@ export const MetaSettingsView: React.FC<MetaSettingsViewProps> = ({
                     <span
                       className={
                         entry.statusCode >= 400
-                          ? 'text-red-600 font-semibold'
+                          ? 'text-red-600 dark:text-rose-400 font-semibold'
                           : entry.signatureStatus === 'FILTERED'
-                          ? 'text-amber-700 font-semibold'
-                          : 'text-emerald-700 font-semibold'
+                          ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                          : 'text-emerald-700 dark:text-emerald-300 font-semibold'
                       }
                     >
                       {entry.method} {entry.statusCode} · {entry.field} ({entry.signatureStatus})
                     </span>
-                    <span className="text-slate-400 shrink-0">
+                    <span className="text-slate-400 dark:text-slate-500 shrink-0">
                       {new Date(entry.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
                   {entry.phoneNumberId && (
-                    <p className="text-[10px] font-mono text-sky-700 mt-0.5">
+                    <p className="text-[10px] font-mono text-sky-700 dark:text-sky-300 mt-0.5">
                       Phone Number ID: {entry.phoneNumberId}
                     </p>
                   )}
-                  <p className="text-slate-600 mt-0.5">{entry.summary}</p>
+                  <p className="text-slate-600 dark:text-slate-400 mt-0.5">{entry.summary}</p>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="pt-3 border-t border-[#E2EBF5] flex items-center gap-2 text-[11px] text-slate-500">
-          <KeyRound className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+        <div className="pt-3 border-t border-[#E2EBF5] dark:border-slate-800/80 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <KeyRound className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
           <span>
             Credential source:{' '}
-            <strong className="font-mono text-slate-700">
+            <strong className="font-mono text-slate-700 dark:text-slate-300">
               {serverStatus?.source || 'unconfigured'}
             </strong>
           </span>

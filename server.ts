@@ -22,6 +22,7 @@ import {
   getFilteredWorkspaceForUser,
   getWorkspacePulseTimestamp,
   listEmployees,
+  listWorkspaceTemplates,
   logActivity,
   loginEmployeeWithPassword,
   markConversationReadInWorkspace,
@@ -40,6 +41,7 @@ import {
   updateContactInWorkspace,
   updateEmployee,
   updateMessageStatusInWorkspace,
+  updateMessageTemplateTextInWorkspace,
   deleteContactInWorkspace,
 } from './server/employeeService.ts';
 import {
@@ -69,8 +71,10 @@ import {
   isWithinBusinessHours,
   listWhatsAppAccounts,
   normalizeTemplateStatus,
+  renderWabaTemplateFromPayload,
   sendWhatsAppCallSignal,
   sendWhatsAppGraphMessage,
+  type MetaTemplateComponentInput,
   setActiveIvrFlow,
   switchActiveWhatsAppAccount,
   testMetaConnection,
@@ -111,6 +115,7 @@ import {
   listWebhookDispatchLogs,
   listWebhookLiveEvents,
   findConnectedAppBySecret,
+  findConnectedAppByKey,
   recordWebhookLiveEvent,
   updateWebhookLiveEventStatus,
   dispatchWebhookToConnectedApps,
@@ -1642,7 +1647,12 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
 
       // Always record and broadcast every incoming Meta webhook in real-time so no chat,
       // customer, or message is ever hidden or dropped across accounts or server restarts.
-      if (field === 'messages' || field === 'smb_message_echoes' || field === 'calls') {
+      if (
+        field === 'messages' ||
+        field === 'smb_message_echoes' ||
+        field === 'message_echoes' ||
+        field === 'calls'
+      ) {
         let targetWaId = activeWaId;
         let targetPhoneNumberId = incomingPhoneNumberId || activePhoneNumberId;
         const isActivePhoneMatch = true;
@@ -1977,7 +1987,7 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
           }
         }
 
-        if (field === 'smb_message_echoes') {
+        if (field === 'smb_message_echoes' || field === 'message_echoes') {
           const echoes = Array.isArray(value.message_echoes)
             ? (value.message_echoes as Array<Record<string, unknown>>)
             : [];
@@ -1993,10 +2003,33 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
               targetPhoneNumberId,
               isSimulated,
             });
-            const body = extractedEcho.body;
-            const mediaUrl = extractedEcho.mediaUrl;
-            const mediaName = extractedEcho.mediaName;
+            let body = extractedEcho.body;
+            let mediaUrl = extractedEcho.mediaUrl;
+            let mediaName = extractedEcho.mediaName;
             const templateName = extractedEcho.templateName;
+            let echoInteractive: Message['interactiveData'] | undefined;
+
+            if (msgType === 'template' && echo.template && typeof echo.template === 'object') {
+              const tplObj = echo.template as {
+                name?: string;
+                language?: { code?: string };
+                components?: MetaTemplateComponentInput[];
+              };
+              if (tplObj.name) {
+                const rendered = await renderWabaTemplateFromPayload({
+                  templateName: tplObj.name,
+                  languageCode: tplObj.language?.code,
+                  components: tplObj.components,
+                  fallbackTemplates: listWorkspaceTemplates(),
+                });
+                body = `[Template: ${rendered.templateName}]\n${rendered.renderedBody}`;
+                if (!mediaUrl && rendered.headerMediaUrl) mediaUrl = rendered.headerMediaUrl;
+                if (!mediaName && rendered.headerMediaName) mediaName = rendered.headerMediaName;
+                if (rendered.buttons && rendered.buttons.length > 0) {
+                  echoInteractive = { kind: 'button', buttons: rendered.buttons };
+                }
+              }
+            }
 
             if (msgType === 'unsupported' && extractedEcho.unsupportedDetail) {
               recordWebhookDiagnostic({
@@ -2024,6 +2057,7 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
               body: body || `Sent ${safeMsgType}`,
               mediaUrl,
               mediaName,
+              interactiveData: echoInteractive,
               waMessageId,
               status: 'sent',
               senderId: 'whatsapp_business_app',
@@ -2540,15 +2574,28 @@ app.post('/api/hub/send', async (req: Request, res: Response) => {
     }
 
     const result = await sendWhatsAppGraphMessage(payload);
-    const bodyText =
-      payload.body ||
-      (payload.templateName
-        ? `Template: ${payload.templateName}${
-            Array.isArray(payload.templateVariables) && payload.templateVariables.length > 0
-              ? ` (${payload.templateVariables.join(', ')})`
-              : ''
-          }`
-        : payload.type);
+    let bodyText = (payload.body && String(payload.body).trim()) || '';
+    let resolvedMediaUrl = payload.mediaUrl;
+    let resolvedMediaName = payload.mediaName;
+    let resolvedInteractive = payload.interactive as Message['interactiveData'];
+
+    if (!bodyText && payload.templateName) {
+      const rendered = await renderWabaTemplateFromPayload({
+        templateName: payload.templateName,
+        languageCode: payload.templateLanguage,
+        templateVariables: payload.templateVariables,
+        fallbackTemplates: listWorkspaceTemplates(),
+      });
+      bodyText = `[Template: ${rendered.templateName}]\n${rendered.renderedBody}`;
+      if (!resolvedMediaUrl && rendered.headerMediaUrl) resolvedMediaUrl = rendered.headerMediaUrl;
+      if (!resolvedMediaName && rendered.headerMediaName) resolvedMediaName = rendered.headerMediaName;
+      if (!resolvedInteractive && rendered.buttons && rendered.buttons.length > 0) {
+        resolvedInteractive = { kind: 'button', buttons: rendered.buttons };
+      }
+    }
+    if (!bodyText) {
+      bodyText = payload.type;
+    }
 
     const saved = await recordOutboundMessageInWorkspace({
       toPhone: payload.to,
@@ -2556,9 +2603,9 @@ app.post('/api/hub/send', async (req: Request, res: Response) => {
       conversationId: payload.conversationId,
       type: payload.type as Message['type'],
       body: bodyText,
-      mediaUrl: payload.mediaUrl,
-      mediaName: payload.mediaName,
-      interactiveData: payload.interactive as Message['interactiveData'],
+      mediaUrl: resolvedMediaUrl,
+      mediaName: resolvedMediaName,
+      interactiveData: resolvedInteractive,
       waMessageId: result.waMessageId,
       status: 'sent',
       senderId,
@@ -2650,7 +2697,14 @@ app.post('/api/hub/log-outbound', async (req: Request, res: Response) => {
       to?: string;
       body?: string;
       templateName?: string;
+      templateLanguage?: string;
       templateVariables?: string[];
+      components?: MetaTemplateComponentInput[];
+      template?: {
+        name?: string;
+        language?: { code?: string };
+        components?: MetaTemplateComponentInput[];
+      };
       waMessageId?: string;
       type?: Message['type'];
       contactName?: string;
@@ -2666,25 +2720,37 @@ app.post('/api/hub/log-outbound', async (req: Request, res: Response) => {
       return;
     }
 
+    const effectiveTemplateName = String(payload.templateName || payload.template?.name || '').trim();
     const resolvedType = (
       ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'].includes(
         String(payload.type || '')
       )
         ? payload.type
-        : payload.templateName
+        : effectiveTemplateName
         ? 'template'
         : 'text'
     ) as Message['type'];
 
-    const bodyText =
-      (payload.body && String(payload.body).trim()) ||
-      (payload.templateName
-        ? `Template: ${payload.templateName}${
-            Array.isArray(payload.templateVariables) && payload.templateVariables.length > 0
-              ? ` (${payload.templateVariables.join(', ')})`
-              : ''
-          }`
-        : '');
+    let bodyText = (payload.body && String(payload.body).trim()) || '';
+    let resolvedMediaUrl = payload.mediaUrl;
+    let resolvedMediaName = payload.mediaName;
+    let resolvedInteractive: Message['interactiveData'] | undefined;
+
+    if (!bodyText && effectiveTemplateName) {
+      const rendered = await renderWabaTemplateFromPayload({
+        templateName: effectiveTemplateName,
+        languageCode: payload.templateLanguage || payload.template?.language?.code,
+        components: payload.components || payload.template?.components,
+        templateVariables: payload.templateVariables,
+        fallbackTemplates: listWorkspaceTemplates(),
+      });
+      bodyText = `[Template: ${rendered.templateName}]\n${rendered.renderedBody}`;
+      if (!resolvedMediaUrl && rendered.headerMediaUrl) resolvedMediaUrl = rendered.headerMediaUrl;
+      if (!resolvedMediaName && rendered.headerMediaName) resolvedMediaName = rendered.headerMediaName;
+      if (rendered.buttons && rendered.buttons.length > 0) {
+        resolvedInteractive = { kind: 'button', buttons: rendered.buttons };
+      }
+    }
 
     if (!bodyText) {
       res.status(400).json({ ok: false, error: 'Missing required field: body or templateName' });
@@ -2698,8 +2764,9 @@ app.post('/api/hub/log-outbound', async (req: Request, res: Response) => {
       conversationId: payload.conversationId,
       type: resolvedType,
       body: bodyText,
-      mediaUrl: payload.mediaUrl,
-      mediaName: payload.mediaName,
+      mediaUrl: resolvedMediaUrl,
+      mediaName: resolvedMediaName,
+      interactiveData: resolvedInteractive,
       waMessageId: payload.waMessageId,
       status: payload.status || 'sent',
       senderId,
@@ -2751,6 +2818,353 @@ app.post('/api/hub/log-outbound', async (req: Request, res: Response) => {
     res.status(400).json({
       ok: false,
       error: err instanceof Error ? err.message : 'Hub outbound log failed',
+    });
+  }
+});
+
+// Drop-In Transparent Meta Graph API Outbound Proxy for Connected Apps (e.g. OMS / Shopify):
+// External apps simply replace "https://graph.facebook.com" with
+// "https://<your-voxcloud-domain>/api/hub/proxy/<app-name>" — zero code rewrite needed.
+// VoxCloud forwards the exact standard Meta payload to graph.facebook.com, returns Meta's exact
+// response, AND renders the full approved template message + variables into Shared Inbox live.
+const handleMetaOutboundProxy = async (
+  req: Request,
+  res: Response,
+  options?: { allowUnmatchedAppWithCallerToken?: boolean }
+): Promise<void> => {
+  try {
+    const appKey = String(req.params.appKey || '').trim();
+    const version = String(req.params.version || getMetaConfig().graphApiVersion || 'v21.0').trim();
+    const phoneNumberId = String(req.params.phoneNumberId || '').trim();
+
+    if (!/^v\d{1,2}\.\d{1,2}$/.test(version)) {
+      res.status(400).json({ error: { message: 'Invalid Meta Graph API version segment.' } });
+      return;
+    }
+    if (!/^\d{5,30}$/.test(phoneNumberId)) {
+      res.status(400).json({ error: { message: 'Invalid WhatsApp phoneNumberId segment.' } });
+      return;
+    }
+
+    const connectedApp = appKey ? await findConnectedAppByKey(appKey) : null;
+    if (!connectedApp && !options?.allowUnmatchedAppWithCallerToken) {
+      res.status(404).json({
+        error: {
+          message: `Connected app "${appKey}" not found or inactive in VoxCloud Webhook Hub.`,
+        },
+      });
+      return;
+    }
+
+    const authHeader = String(req.headers.authorization || '').trim();
+    const callerBearer = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const queryAccessToken =
+      typeof req.query.access_token === 'string' ? req.query.access_token.trim() : '';
+    const hubSecretHeader = String(req.headers['x-hub-secret'] || '').trim();
+
+    let upstreamToken = callerBearer || queryAccessToken;
+    if (!upstreamToken && hubSecretHeader) {
+      const secretApp = await findConnectedAppBySecret(hubSecretHeader);
+      if (secretApp && (!connectedApp || secretApp.id === connectedApp.id)) {
+        const matchedAccount = findWhatsAppAccountByPhoneNumberId(phoneNumberId);
+        const cfg = getMetaConfig();
+        upstreamToken =
+          (matchedAccount ? getRevealableAccountCredentials(matchedAccount.id)?.accessToken : '') ||
+          cfg.accessToken ||
+          '';
+      }
+    }
+
+    if (!upstreamToken) {
+      res.status(401).json({
+        error: {
+          message:
+            'Missing Authorization: Bearer <Meta Access Token> header (or matching X-Hub-Secret).',
+        },
+      });
+      return;
+    }
+
+    const outboundPayload = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+      string,
+      unknown
+    >;
+
+    const targetUrl = `https://graph.facebook.com/${version}/${phoneNumberId}/messages`;
+    const metaResp = await fetch(targetUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${upstreamToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(outboundPayload),
+    });
+
+    const rawText = await metaResp.text();
+    let parsedResp: Record<string, unknown> | null = null;
+    try {
+      parsedResp = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      parsedResp = null;
+    }
+
+    if (metaResp.ok) {
+      const waMessages = Array.isArray(parsedResp?.messages)
+        ? (parsedResp!.messages as Array<{ id?: string }>)
+        : [];
+      const waMessageId = String(waMessages[0]?.id || '').trim() || undefined;
+      const toPhone = String(outboundPayload.to || '').trim();
+      const rawType = String(
+        outboundPayload.type ||
+          (outboundPayload.template
+            ? 'template'
+            : outboundPayload.interactive
+            ? 'interactive'
+            : outboundPayload.image
+            ? 'image'
+            : outboundPayload.video
+            ? 'video'
+            : outboundPayload.document
+            ? 'document'
+            : outboundPayload.audio
+            ? 'audio'
+            : outboundPayload.text
+            ? 'text'
+            : '')
+      ).toLowerCase();
+
+      if (toPhone) {
+        let msgType: Message['type'] = 'text';
+        let bodyText = '';
+        let mediaUrl: string | undefined;
+        let mediaName: string | undefined;
+        let interactiveData: Message['interactiveData'] | undefined;
+        let templateNameForEvent: string | undefined;
+
+        if (rawType === 'template' && outboundPayload.template && typeof outboundPayload.template === 'object') {
+          msgType = 'template';
+          const tplObj = outboundPayload.template as {
+            name?: string;
+            language?: { code?: string };
+            components?: MetaTemplateComponentInput[];
+          };
+          const tplName = String(tplObj.name || '').trim();
+          templateNameForEvent = tplName || undefined;
+          const rendered = await renderWabaTemplateFromPayload({
+            templateName: tplName,
+            languageCode: tplObj.language?.code,
+            components: tplObj.components,
+            fallbackTemplates: listWorkspaceTemplates(),
+          });
+          bodyText = `[Template: ${rendered.templateName}]\n${rendered.renderedBody}`;
+          if (rendered.headerMediaUrl) mediaUrl = rendered.headerMediaUrl;
+          if (rendered.headerMediaName) mediaName = rendered.headerMediaName;
+          if (rendered.buttons && rendered.buttons.length > 0) {
+            interactiveData = { kind: 'button', buttons: rendered.buttons };
+          }
+        } else if (rawType === 'text' && outboundPayload.text && typeof outboundPayload.text === 'object') {
+          msgType = 'text';
+          bodyText = String((outboundPayload.text as { body?: string }).body || '').trim();
+        } else if (
+          (rawType === 'image' || rawType === 'video' || rawType === 'document' || rawType === 'audio') &&
+          outboundPayload[rawType] &&
+          typeof outboundPayload[rawType] === 'object'
+        ) {
+          msgType = rawType as Message['type'];
+          const mediaObj = outboundPayload[rawType] as {
+            link?: string;
+            caption?: string;
+            filename?: string;
+          };
+          mediaUrl = mediaObj.link;
+          mediaName = mediaObj.filename;
+          bodyText = String(mediaObj.caption || mediaObj.filename || `[${rawType}]`).trim();
+        } else if (rawType === 'interactive' && outboundPayload.interactive && typeof outboundPayload.interactive === 'object') {
+          msgType = 'interactive';
+          const inter = outboundPayload.interactive as {
+            body?: { text?: string };
+            header?: { text?: string };
+            action?: {
+              buttons?: Array<{ reply?: { id?: string; title?: string } }>;
+            };
+          };
+          bodyText = [inter.header?.text, inter.body?.text].filter(Boolean).join('\n\n') || 'Interactive message';
+          const btns = (inter.action?.buttons || [])
+            .map((b, idx) => ({
+              id: b.reply?.id || `btn_${idx}`,
+              title: b.reply?.title || 'Option',
+            }))
+            .filter((b) => b.title);
+          if (btns.length > 0) interactiveData = { kind: 'button', buttons: btns };
+        } else {
+          bodyText = String(outboundPayload.body || rawType || 'WhatsApp message').trim();
+        }
+
+        const matchedAccount = findWhatsAppAccountByPhoneNumberId(phoneNumberId);
+        const appDisplayName = connectedApp?.name || String(req.headers['x-app-name'] || req.query.app || 'External App').trim().slice(0, 80) || 'External App';
+        const senderId = connectedApp ? `app_${connectedApp.id}` : 'external_app';
+        const senderName = `${appDisplayName} (App)`;
+
+        const saved = await recordOutboundMessageInWorkspace({
+          toPhone,
+          type: msgType,
+          body: bodyText || 'WhatsApp message',
+          mediaUrl,
+          mediaName,
+          interactiveData,
+          waMessageId,
+          status: 'sent',
+          senderId,
+          senderName,
+          whatsappAccountId: matchedAccount?.id,
+          phoneNumberId,
+        });
+
+        recordWebhookLiveEvent({
+          kind: 'outbound_message',
+          direction: 'outbound',
+          contactPhone: saved.conversation.contactPhone,
+          contactName: saved.conversation.contactName,
+          messageType: msgType,
+          body: bodyText || 'WhatsApp message',
+          source: senderName,
+          waMessageId,
+          status: 'sent',
+          ...(templateNameForEvent ? { templateName: templateNameForEvent } : {}),
+          timestamp: saved.message.timestamp,
+        });
+
+        broadcastToAgents(
+          'webhook:bot_reply',
+          {
+            conversationId: saved.conversation.id,
+            contactId: saved.conversation.contactId,
+            assignedAgentId: saved.conversation.assignedAgentId,
+            assignedAgentName: saved.conversation.assignedAgentName,
+            assignedTeam: saved.conversation.assignedTeam,
+            toPhone: saved.conversation.contactPhone,
+            contactName: saved.conversation.contactName,
+            waMessageId,
+            type: msgType,
+            body: bodyText || 'WhatsApp message',
+            mediaUrl,
+            mediaName,
+            senderName,
+            timestamp: saved.message.timestamp,
+          },
+          { targetAgentUid: saved.conversation.assignedAgentId || null }
+        );
+        broadcastToAgents(
+          'workspace:refresh',
+          { reason: 'hub_proxy_outbound', conversationId: saved.conversation.id },
+          { notifyAllRefresh: true }
+        );
+      }
+    }
+
+    res.status(metaResp.status);
+    if (parsedResp) {
+      res.json(parsedResp);
+    } else {
+      res.type(metaResp.headers.get('content-type') || 'text/plain').send(rawText);
+    }
+  } catch (err) {
+    res.status(502).json({
+      error: {
+        message: err instanceof Error ? err.message : 'Meta Graph API proxy request failed',
+      },
+    });
+  }
+};
+
+app.post('/api/hub/proxy/:appKey/:version/:phoneNumberId/messages', (req, res) => {
+  void handleMetaOutboundProxy(req, res);
+});
+app.post('/api/hub/proxy/:appKey/:phoneNumberId/messages', (req, res) => {
+  void handleMetaOutboundProxy(req, res);
+});
+
+// Universal Meta Graph API Proxy (supports /api/meta-proxy/... AND direct drop-in /:version/:phoneNumberId/messages)
+const handleUniversalMetaProxy = async (req: Request, res: Response): Promise<void> => {
+  const hint = String(req.query.app || req.headers['x-app-name'] || '').trim();
+  if (hint) {
+    req.params.appKey = hint;
+  } else {
+    const apps = (await listConnectedApps()).filter((a) => a.active !== false);
+    if (apps[0]) {
+      req.params.appKey = apps[0].id;
+    }
+  }
+  await handleMetaOutboundProxy(req, res, { allowUnmatchedAppWithCallerToken: true });
+};
+app.post('/api/meta-proxy/:version/:phoneNumberId/messages', (req, res) => {
+  void handleUniversalMetaProxy(req, res);
+});
+app.post('/api/meta-proxy/:phoneNumberId/messages', (req, res) => {
+  void handleUniversalMetaProxy(req, res);
+});
+app.post('/:version/:phoneNumberId/messages', (req, res, next) => {
+  const ver = String(req.params.version || '');
+  const pn = String(req.params.phoneNumberId || '');
+  if (!/^v\d{1,2}\.\d{1,2}$/.test(ver) || !/^\d{5,30}$/.test(pn)) {
+    next();
+    return;
+  }
+  void handleUniversalMetaProxy(req, res);
+});
+
+// Allow authenticated admins to attach/upgrade a full approved template body on an existing external status-only bubble
+app.patch('/api/workspace/messages/:messageId/template', requireFirebaseAuth, async (req: Request, res: Response) => {
+  try {
+    if (!req.user?.isAdmin) {
+      res.status(403).json({ ok: false, error: 'Only workspace admins can attach template text.' });
+      return;
+    }
+    const messageId = String(req.params.messageId || '').trim();
+    const { templateName, languageCode, templateVariables } = (req.body || {}) as {
+      templateName?: string;
+      languageCode?: string;
+      templateVariables?: string[];
+    };
+    if (!messageId || !templateName) {
+      res.status(400).json({ ok: false, error: 'Missing messageId or templateName' });
+      return;
+    }
+    const rendered = await renderWabaTemplateFromPayload({
+      templateName: String(templateName).trim(),
+      languageCode,
+      templateVariables: Array.isArray(templateVariables) ? templateVariables : undefined,
+      fallbackTemplates: listWorkspaceTemplates(),
+    });
+    const fullBody = `[Template: ${rendered.templateName}]\n${rendered.renderedBody}`;
+    const updated = await updateMessageTemplateTextInWorkspace({
+      messageId,
+      body: fullBody,
+      type: 'template',
+      mediaUrl: rendered.headerMediaUrl,
+      mediaName: rendered.headerMediaName,
+      interactiveData:
+        rendered.buttons && rendered.buttons.length > 0
+          ? { kind: 'button', buttons: rendered.buttons }
+          : undefined,
+    });
+    if (!updated) {
+      res.status(404).json({ ok: false, error: 'Message not found' });
+      return;
+    }
+    broadcastToAgents(
+      'workspace:refresh',
+      { reason: 'template_attached', conversationId: updated.conversation?.id },
+      { notifyAllRefresh: true }
+    );
+    res.json({ ok: true, message: updated.message });
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to attach template text',
     });
   }
 });
@@ -3468,15 +3882,33 @@ app.post('/api/whatsapp/send', requireFirebaseAuth, async (req: Request, res: Re
         : payload.mediaUrl;
 
     if (req.user) {
-      const sentBody =
-        payload.body ||
-        (payload.templateName
-          ? `Template: ${payload.templateName}${
-              Array.isArray(payload.templateVariables) && payload.templateVariables.length > 0
-                ? ` (${payload.templateVariables.join(', ')})`
-                : ''
-            }`
-          : payload.type);
+      let sentBody = (payload.body && String(payload.body).trim()) || '';
+      let resolvedMediaUrl = durableMediaUrl;
+      let resolvedMediaName = payload.mediaName;
+      let resolvedInteractive = payload.interactive as Message['interactiveData'];
+
+      if (payload.type === 'template' && payload.templateName) {
+        if (!sentBody) {
+          const rendered = await renderWabaTemplateFromPayload({
+            templateName: payload.templateName,
+            languageCode: payload.templateLanguage,
+            templateVariables: payload.templateVariables,
+            fallbackTemplates: listWorkspaceTemplates(),
+          });
+          sentBody = `[Template: ${rendered.templateName}]\n${rendered.renderedBody}`;
+          if (!resolvedMediaUrl && rendered.headerMediaUrl) resolvedMediaUrl = rendered.headerMediaUrl;
+          if (!resolvedMediaName && rendered.headerMediaName) resolvedMediaName = rendered.headerMediaName;
+          if (!resolvedInteractive && rendered.buttons && rendered.buttons.length > 0) {
+            resolvedInteractive = { kind: 'button', buttons: rendered.buttons };
+          }
+        } else if (!sentBody.startsWith('[Template:')) {
+          sentBody = `[Template: ${payload.templateName}]\n${sentBody}`;
+        }
+      }
+      if (!sentBody) {
+        sentBody = payload.type;
+      }
+
       const senderLabel = req.user.name || req.user.email || 'Agent';
       const saved = await recordOutboundMessageInWorkspace({
         toPhone: payload.to,
@@ -3484,9 +3916,9 @@ app.post('/api/whatsapp/send', requireFirebaseAuth, async (req: Request, res: Re
         conversationId: payload.conversationId,
         type: payload.type as Message['type'],
         body: sentBody,
-        mediaUrl: durableMediaUrl,
-        mediaName: payload.mediaName,
-        interactiveData: payload.interactive as Message['interactiveData'],
+        mediaUrl: resolvedMediaUrl,
+        mediaName: resolvedMediaName,
+        interactiveData: resolvedInteractive,
         waMessageId: result.waMessageId,
         status: 'sent',
         senderId: req.user.uid,

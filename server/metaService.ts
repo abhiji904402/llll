@@ -2158,6 +2158,232 @@ export async function fetchWabaTemplates(): Promise<{
   return { mode: 'live', templates };
 }
 
+export interface MetaTemplateComponentParam {
+  type?: string;
+  text?: string;
+  parameter_name?: string;
+  payload?: string;
+  currency?: { fallback_value?: string; code?: string; amount_1000?: number };
+  date_time?: { fallback_value?: string };
+  image?: { link?: string; id?: string };
+  video?: { link?: string; id?: string };
+  document?: { link?: string; id?: string; filename?: string };
+}
+
+export interface MetaTemplateComponentInput {
+  type?: string;
+  sub_type?: string;
+  index?: string | number;
+  parameters?: MetaTemplateComponentParam[];
+}
+
+export interface RenderedTemplateMessage {
+  renderedBody: string;
+  templateName: string;
+  headerMediaUrl?: string;
+  headerMediaType?: 'image' | 'video' | 'document';
+  headerMediaName?: string;
+  buttons?: Array<{ id: string; title: string }>;
+  matchedWabaTemplate: boolean;
+}
+
+function extractParamDisplayText(p: MetaTemplateComponentParam): string {
+  if (!p) return '';
+  if (typeof p.text === 'string') return p.text;
+  if (p.currency?.fallback_value) return p.currency.fallback_value;
+  if (p.currency && typeof p.currency.amount_1000 === 'number') {
+    const val = (p.currency.amount_1000 / 1000).toFixed(2);
+    return p.currency.code ? `${p.currency.code} ${val}` : val;
+  }
+  if (p.date_time?.fallback_value) return p.date_time.fallback_value;
+  if (typeof p.payload === 'string') return p.payload;
+  return '';
+}
+
+function interpolateTemplateText(
+  rawText: string,
+  params: MetaTemplateComponentParam[],
+  fallbackVars?: string[]
+): string {
+  if (!rawText) return '';
+  const namedMap = new Map<string, string>();
+  const positionalValues: string[] = [];
+
+  for (const p of params) {
+    const val = extractParamDisplayText(p);
+    if (p.parameter_name) {
+      namedMap.set(p.parameter_name.trim().toLowerCase(), val);
+    }
+    positionalValues.push(val);
+  }
+  if (positionalValues.length === 0 && Array.isArray(fallbackVars)) {
+    for (const v of fallbackVars) positionalValues.push(String(v ?? ''));
+  }
+
+  let seqIdx = 0;
+  return rawText.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (match, token: string) => {
+    const clean = token.trim();
+    if (/^\d+$/.test(clean)) {
+      const idx = Number.parseInt(clean, 10) - 1;
+      return positionalValues[idx] !== undefined && positionalValues[idx] !== ''
+        ? positionalValues[idx]
+        : match;
+    }
+    const namedVal = namedMap.get(clean.toLowerCase());
+    if (namedVal !== undefined && namedVal !== '') return namedVal;
+    const nextPos = positionalValues[seqIdx++];
+    return nextPos !== undefined && nextPos !== '' ? nextPos : match;
+  });
+}
+
+export async function renderWabaTemplateFromPayload(params: {
+  templateName: string;
+  languageCode?: string;
+  components?: MetaTemplateComponentInput[];
+  templateVariables?: string[];
+  fallbackTemplates?: Array<{
+    name: string;
+    language?: string;
+    headerText?: string;
+    bodyText?: string;
+    footerText?: string;
+    buttons?: Array<{ text?: string }>;
+  }>;
+}): Promise<RenderedTemplateMessage> {
+  const cleanName = String(params.templateName || '').trim();
+  const cleanLang = String(params.languageCode || '').trim().toLowerCase();
+  const comps = Array.isArray(params.components) ? params.components : [];
+  const headerCompIn = comps.find((c) => String(c.type || '').toLowerCase() === 'header');
+  const bodyCompIn = comps.find((c) => String(c.type || '').toLowerCase() === 'body');
+
+  const headerParams = Array.isArray(headerCompIn?.parameters) ? headerCompIn!.parameters! : [];
+  const bodyParams = Array.isArray(bodyCompIn?.parameters) ? bodyCompIn!.parameters! : [];
+
+  let headerMediaUrl: string | undefined;
+  let headerMediaType: 'image' | 'video' | 'document' | undefined;
+  let headerMediaName: string | undefined;
+  for (const hp of headerParams) {
+    const t = String(hp.type || '').toLowerCase();
+    if (t === 'image' && hp.image?.link) {
+      headerMediaUrl = hp.image.link;
+      headerMediaType = 'image';
+    } else if (t === 'video' && hp.video?.link) {
+      headerMediaUrl = hp.video.link;
+      headerMediaType = 'video';
+    } else if (t === 'document' && hp.document?.link) {
+      headerMediaUrl = hp.document.link;
+      headerMediaType = 'document';
+      headerMediaName = hp.document.filename;
+    }
+  }
+
+  const findInRawCache = (): RawMetaTemplateRecord | undefined => {
+    const lower = cleanName.toLowerCase();
+    return (
+      rawTemplateCache.find(
+        (t) =>
+          t.name.toLowerCase() === lower &&
+          (!cleanLang || String(t.language || '').toLowerCase() === cleanLang)
+      ) || rawTemplateCache.find((t) => t.name.toLowerCase() === lower)
+    );
+  };
+
+  let matchedRaw = findInRawCache();
+  const cacheStale = Date.now() - rawTemplateCacheFetchedAt > 5 * 60 * 1000;
+  if ((!matchedRaw || cacheStale) && isLiveMetaConfigured() && config.wabaId) {
+    try {
+      await fetchWabaTemplates();
+      matchedRaw = findInRawCache();
+    } catch {
+      // Best-effort template sync; fall back to local templates below
+    }
+  }
+
+  if (matchedRaw) {
+    const hComp = matchedRaw.components?.find((c) => c.type === 'HEADER');
+    const bComp = matchedRaw.components?.find((c) => c.type === 'BODY');
+    const fComp = matchedRaw.components?.find((c) => c.type === 'FOOTER');
+    const btnsComp = matchedRaw.components?.find((c) => c.type === 'BUTTONS');
+
+    const renderedHeader = hComp?.text
+      ? interpolateTemplateText(hComp.text, headerParams)
+      : '';
+    const renderedBodyCore = bComp?.text
+      ? interpolateTemplateText(bComp.text, bodyParams, params.templateVariables)
+      : '';
+    const footerText = fComp?.text ? String(fComp.text).trim() : '';
+
+    const parts = [renderedHeader, renderedBodyCore, footerText].filter(Boolean);
+    const buttons = (btnsComp?.buttons || [])
+      .slice(0, 5)
+      .map((b, idx) => ({
+        id: `tpl_btn_${idx}`,
+        title: String(b.text || 'Button').slice(0, 40),
+      }));
+
+    return {
+      renderedBody: parts.join('\n\n') || `Template: ${cleanName}`,
+      templateName: matchedRaw.name,
+      headerMediaUrl,
+      headerMediaType,
+      headerMediaName,
+      ...(buttons.length > 0 ? { buttons } : {}),
+      matchedWabaTemplate: true,
+    };
+  }
+
+  // Fallback to locally stored workspace templates if Meta WABA cache didn't match
+  if (Array.isArray(params.fallbackTemplates) && params.fallbackTemplates.length > 0) {
+    const lower = cleanName.toLowerCase();
+    const localTpl =
+      params.fallbackTemplates.find(
+        (t) =>
+          t.name.toLowerCase() === lower &&
+          (!cleanLang || String(t.language || '').toLowerCase() === cleanLang)
+      ) || params.fallbackTemplates.find((t) => t.name.toLowerCase() === lower);
+
+    if (localTpl) {
+      const renderedHeader = localTpl.headerText
+        ? interpolateTemplateText(localTpl.headerText, headerParams)
+        : '';
+      const renderedBodyCore = localTpl.bodyText
+        ? interpolateTemplateText(localTpl.bodyText, bodyParams, params.templateVariables)
+        : '';
+      const footerText = localTpl.footerText ? String(localTpl.footerText).trim() : '';
+      const parts = [renderedHeader, renderedBodyCore, footerText].filter(Boolean);
+      const buttons = (localTpl.buttons || []).slice(0, 5).map((b, idx) => ({
+        id: `tpl_btn_${idx}`,
+        title: String(b.text || 'Button').slice(0, 40),
+      }));
+      return {
+        renderedBody: parts.join('\n\n') || `Template: ${cleanName}`,
+        templateName: localTpl.name,
+        headerMediaUrl,
+        headerMediaType,
+        headerMediaName,
+        ...(buttons.length > 0 ? { buttons } : {}),
+        matchedWabaTemplate: true,
+      };
+    }
+  }
+
+  const rawValues = [
+    ...bodyParams.map(extractParamDisplayText).filter(Boolean),
+    ...(bodyParams.length === 0 && Array.isArray(params.templateVariables)
+      ? params.templateVariables.filter(Boolean)
+      : []),
+  ];
+
+  return {
+    renderedBody: `Template: ${cleanName}${rawValues.length > 0 ? ` — ${rawValues.join(' · ')}` : ''}`,
+    templateName: cleanName,
+    headerMediaUrl,
+    headerMediaType,
+    headerMediaName,
+    matchedWabaTemplate: false,
+  };
+}
+
 export interface CreateWabaTemplateInput {
   name: string;
   category: 'MARKETING' | 'UTILITY' | 'AUTHENTICATION';

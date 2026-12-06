@@ -159,51 +159,51 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card-3d-lift rounded-2xl p-4">
-          <p className="text-[11px] font-medium text-slate-500">Total CRM Contacts</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total CRM Contacts</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
             {counts.total}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">Ready for broadcasts &amp; chats</p>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Ready for broadcasts &amp; chats</p>
         </div>
         <div className="card-3d-lift rounded-2xl p-4">
-          <p className="text-[11px] font-medium text-sky-700">New Leads</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-sky-700 mt-1">
+          <p className="text-[11px] font-medium text-sky-700 dark:text-sky-300">New Leads</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-sky-700 dark:text-sky-300 mt-1">
             {counts.newLeads}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">Fresh WhatsApp leads</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Fresh WhatsApp leads</p>
         </div>
         <div className="card-3d-lift rounded-2xl p-4">
-          <p className="text-[11px] font-medium text-amber-700">Qualified / Proposal</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-amber-700 mt-1">
+          <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Qualified / Proposal</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-1">
             {counts.active}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">Active pipeline</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Active pipeline</p>
         </div>
         <div className="card-3d-lift rounded-2xl p-4">
-          <p className="text-[11px] font-medium text-emerald-700">Won Customers</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 mt-1">
+          <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Won Customers</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
             {counts.won}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">Converted deals</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Converted deals</p>
         </div>
       </div>
 
       {/* Action Bar */}
       <div className="card-3d rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className="nav-icon-pod text-sky-600">
+          <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
             <Users className="w-4 h-4" />
           </span>
           <div>
-            <h2 className="text-sm font-bold text-slate-900">WhatsApp Contacts &amp; Lead CRM</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">WhatsApp Contacts &amp; Lead CRM</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Add contacts manually, bulk import CSV lists, tag audiences, and launch instant chats.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <label className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap">
+          <label className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap">
             <Upload className="w-3.5 h-3.5" />
             {importingCsv ? 'Importing...' : 'Import CSV'}
             <input
@@ -230,12 +230,12 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
           onSubmit={(e) => void handleAddSubmit(e)}
           className="card-3d rounded-2xl p-5 space-y-4 animate-tab-enter"
         >
-          <div className="flex items-center justify-between border-b border-[#E6EDF6] pb-3">
-            <h3 className="text-xs font-bold text-slate-900">Add New WhatsApp Contact</h3>
+          <div className="flex items-center justify-between border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3">
+            <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">Add New WhatsApp Contact</h3>
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="btn-4d-icon p-1 text-slate-500 rounded-lg cursor-pointer"
+              className="btn-4d-icon p-1 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -289,7 +289,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer"
+              className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 rounded-xl cursor-pointer"
             >
               Cancel
             </button>
@@ -307,7 +307,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
 
       {/* Contacts Table */}
       <div className="card-3d rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E6EDF6] bg-white flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 bg-white dark:bg-[#11192A] flex flex-wrap items-center justify-between gap-3">
           <div className="segmented-3d-track inline-flex p-1 rounded-xl gap-1 flex-wrap">
             {(['ALL', ...LEAD_STAGES] as const).map((st) => (
               <button
@@ -340,7 +340,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
             </select>
 
             <div className="relative min-w-[200px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
@@ -355,7 +355,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E6EDF6] bg-[#FAFBFD] text-[11px] font-semibold text-slate-500">
+              <tr className="border-b border-[#E6EDF6] dark:border-slate-800/80 bg-[#FAFBFD] dark:bg-[#0B1222] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-5">Contact</th>
                 <th className="py-3 px-4">WhatsApp Number</th>
                 <th className="py-3 px-4">Lead Stage</th>
@@ -363,24 +363,24 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
                 <th className="py-3 px-5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF3F9] text-xs bg-white">
+            <tbody className="divide-y divide-[#EEF3F9] dark:divide-slate-800/80 text-xs bg-white dark:bg-[#11192A]">
               {filteredContacts.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                  <td colSpan={5} className="py-10 text-center text-slate-500 dark:text-slate-400">
                     No contacts yet. Click &ldquo;Add Contact&rdquo; or &ldquo;Import CSV&rdquo; to
                     build your WhatsApp audience.
                   </td>
                 </tr>
               ) : (
                 filteredContacts.map((contact) => (
-                  <tr key={contact.id} className="hover:bg-[#FAFDFE] transition-colors">
+                  <tr key={contact.id} className="hover:bg-[#FAFDFE] dark:hover:bg-slate-800/60 transition-colors">
                     <td className="py-3 px-5">
-                      <p className="font-semibold text-slate-900">{contact.name}</p>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">{contact.name}</p>
                       {contact.company && (
-                        <p className="text-[11px] text-slate-500">{contact.company}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">{contact.company}</p>
                       )}
                     </td>
-                    <td className="py-3 px-4 font-mono tabular-nums text-slate-700">
+                    <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300">
                       {contact.phone}
                     </td>
                     <td className="py-3 px-4">
@@ -405,7 +405,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
                         {(contact.tags || []).map((tag) => (
                           <span
                             key={tag}
-                            className="inline-flex items-center gap-1 text-[11px] text-slate-600"
+                            className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400"
                           >
                             <span>{tag}</span>
                             <button
@@ -415,7 +415,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
                                   tags: (contact.tags || []).filter((t) => t !== tag),
                                 })
                               }
-                              className="text-slate-400 hover:text-red-600 cursor-pointer"
+                              className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 cursor-pointer"
                               title={`Remove tag ${tag}`}
                             >
                               ×
@@ -455,7 +455,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
                         <button
                           type="button"
                           onClick={() => void onOpenChatForContact(contact)}
-                          className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer"
+                          className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer"
                         >
                           <MessageSquare className="w-3.5 h-3.5" />
                           Chat
@@ -482,7 +482,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="btn-4d-icon p-1.5 text-slate-500 rounded-xl cursor-pointer"
+                              className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 rounded-xl cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -491,7 +491,7 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(contact.id)}
-                            className="btn-4d-icon p-1.5 text-slate-400 hover:text-red-600 rounded-xl cursor-pointer"
+                            className="btn-4d-icon p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 rounded-xl cursor-pointer"
                             title="Delete contact"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

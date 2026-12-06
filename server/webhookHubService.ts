@@ -507,11 +507,39 @@ export async function listWebhookLiveEvents(forceRefresh = false): Promise<Webho
   return liveEvents.slice(0, 100);
 }
 
+function safeTokenEquals(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export async function findConnectedAppBySecret(secret: string): Promise<ConnectedAppEndpoint | null> {
   const clean = String(secret || '').trim();
   if (!clean) return null;
   await ensureWebhookHubHydrated();
-  return connectedApps.find((a) => a.active && (a.secretToken || '').trim() === clean) || null;
+  return connectedApps.find((a) => a.active && safeTokenEquals((a.secretToken || '').trim(), clean)) || null;
+}
+
+export async function findConnectedAppByKey(appKey: string): Promise<ConnectedAppEndpoint | null> {
+  const clean = String(appKey || '').trim();
+  if (!clean) return null;
+  await ensureWebhookHubHydrated();
+  const slug = clean.toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+  return (
+    connectedApps.find((a) => a.active && a.id === clean) ||
+    connectedApps.find(
+      (a) =>
+        a.active &&
+        a.name
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, '-') === slug
+    ) ||
+    connectedApps.find((a) => a.active && safeTokenEquals((a.secretToken || '').trim(), clean)) ||
+    null
+  );
 }
 
 export function recordWebhookLiveEvent(

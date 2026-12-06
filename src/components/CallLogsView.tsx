@@ -172,26 +172,26 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs text-slate-500 font-medium">Total WhatsApp Calls</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total WhatsApp Calls</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-2">
             {totalCalls}
           </p>
         </div>
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs text-slate-500 font-medium">Answered Calls</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 mt-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Answered Calls</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 mt-2">
             {answeredCalls.length}
           </p>
         </div>
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs text-slate-500 font-medium">Missed / Rejected</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-red-600 mt-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Missed / Rejected</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-red-600 dark:text-rose-400 mt-2">
             {missedCalls.length}
           </p>
         </div>
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs text-slate-500 font-medium">Avg Talk Duration</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-sky-700 mt-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Avg Talk Duration</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-sky-700 dark:text-sky-300 mt-2">
             {formatDuration(avgDurationSec)}
           </p>
         </div>
@@ -199,7 +199,7 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
 
       {/* Table Container */}
       <div className="card-3d rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E6EDF6] bg-gradient-to-b from-white to-[#FAFBFD] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 bg-gradient-to-b from-white dark:from-[#162036] to-[#FAFBFD] dark:to-[#11192A] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="segmented-3d-track inline-flex p-1 rounded-xl gap-1">
               {(
@@ -240,7 +240,7 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
             </select>
 
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={queryText}
@@ -255,7 +255,7 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV
@@ -277,7 +277,7 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E6EDF6] bg-[#FAFBFD] text-[11px] font-semibold text-slate-500">
+              <tr className="border-b border-[#E6EDF6] dark:border-slate-800/80 bg-[#FAFBFD] dark:bg-[#0B1222] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-6">Contact</th>
                 <th className="py-3 px-4">Direction</th>
                 <th className="py-3 px-4">Agent</th>
@@ -288,10 +288,10 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
                 <th className="py-3 px-6 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF3F9] text-xs bg-white">
+            <tbody className="divide-y divide-[#EEF3F9] dark:divide-slate-800/80 text-xs bg-white dark:bg-[#11192A]">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-500">
+                  <td colSpan={8} className="py-10 text-center text-slate-500 dark:text-slate-400">
                     No call records match your current filter.
                   </td>
                 </tr>
@@ -306,30 +306,30 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
                   const safeRec = isSafeHttpUrl(call.recordingUrl) ? call.recordingUrl : undefined;
 
                   return (
-                    <tr key={call.id} className="hover:bg-[#F7FAFE] transition-colors align-top">
+                    <tr key={call.id} className="hover:bg-[#F7FAFE] dark:hover:bg-slate-800/60 transition-colors align-top">
                       <td className="py-3 px-6">
-                        <p className="font-semibold text-slate-900">{call.contactName}</p>
-                        <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">{call.contactName}</p>
+                        <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {call.contactPhone}
                         </p>
                       </td>
                       <td className="py-3 px-4">
-                        <span className="inline-flex items-center gap-1.5 text-slate-700 capitalize">
+                        <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 capitalize">
                           {call.direction === 'inbound' ? (
-                            <PhoneIncoming className="w-3.5 h-3.5 text-sky-600" />
+                            <PhoneIncoming className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                           ) : (
-                            <PhoneOutgoing className="w-3.5 h-3.5 text-emerald-600" />
+                            <PhoneOutgoing className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           )}
                           {call.direction}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-slate-700">{call.agentName || 'Unassigned'}</td>
+                      <td className="py-3 px-4 text-slate-700 dark:text-slate-300">{call.agentName || 'Unassigned'}</td>
                       <td className="py-3 px-4">
                         <span
                           className={`inline-flex items-center gap-1 font-medium capitalize ${
                             call.status === 'missed' || call.status === 'rejected'
-                              ? 'text-red-600'
-                              : 'text-emerald-700'
+                              ? 'text-red-600 dark:text-rose-400'
+                              : 'text-emerald-700 dark:text-emerald-300'
                           }`}
                         >
                           {(call.status === 'missed' || call.status === 'rejected') && (
@@ -369,7 +369,7 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setEditingCallId(null)}
-                                className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-slate-600 rounded-lg cursor-pointer"
+                                className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-400 rounded-lg cursor-pointer"
                               >
                                 <X className="w-3 h-3" />
                                 Cancel
@@ -382,14 +382,14 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
                               <audio controls src={safeRec} className="h-8 w-48 max-w-full" />
                             )}
                             {call.notes && (
-                              <p className="text-[11px] text-slate-600 leading-snug max-w-xs">
+                              <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug max-w-xs">
                                 {call.notes}
                               </p>
                             )}
                             <button
                               type="button"
                               onClick={() => startEditing(call)}
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
                             >
                               {safeRec ? (
                                 <StickyNote className="w-3 h-3" />
@@ -401,10 +401,10 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
                         {formatDuration(call.durationSec)}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-500 whitespace-nowrap">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {new Date(call.startedAt).toLocaleString([], {
                           month: 'short',
                           day: '2-digit',
@@ -418,7 +418,7 @@ export const CallLogsView: React.FC<CallLogsViewProps> = ({
                           onClick={() =>
                             onCallBack(call.contactPhone, call.contactName, matchedContact?.id)
                           }
-                          className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap"
+                          className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap"
                         >
                           <PhoneCall className="w-3.5 h-3.5" />
                           Call Back

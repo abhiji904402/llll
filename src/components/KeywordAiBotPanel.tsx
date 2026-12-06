@@ -240,7 +240,7 @@ const RichMediaLinkControls: React.FC<{
   return (
     <div className="well-3d p-3 rounded-xl space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-slate-700">
+        <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
           Attachment &amp; Link (Image / Video / File / URL)
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -262,7 +262,7 @@ const RichMediaLinkControls: React.FC<{
                 className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
                   isActive
                     ? item.active
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-sky-700'
+                    : 'bg-white dark:bg-[#11192A] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-500/50 hover:text-sky-700 dark:hover:text-sky-300'
                 }`}
               >
                 <Icon className="w-3 h-3" />
@@ -277,7 +277,7 @@ const RichMediaLinkControls: React.FC<{
             className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
               showLinkInputs || value.linkUrl
                 ? 'bg-sky-600 text-white border-sky-600'
-                : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'
+                : 'bg-white dark:bg-[#11192A] text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/35 hover:bg-sky-50 dark:hover:bg-sky-950/55'
             }`}
           >
             <Link2 className="w-3 h-3" />
@@ -334,7 +334,7 @@ const RichMediaLinkControls: React.FC<{
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="btn-4d-white w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer disabled:opacity-50"
+                className="btn-4d-white w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer disabled:opacity-50"
               >
                 {uploading ? (
                   <>
@@ -352,36 +352,36 @@ const RichMediaLinkControls: React.FC<{
           </div>
 
           {uploadError && (
-            <p className="text-[11px] text-red-600 flex items-center gap-1">
+            <p className="text-[11px] text-red-600 dark:text-rose-400 flex items-center gap-1">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               {uploadError}
             </p>
           )}
 
           {(value.mediaId || safePreviewUrl) && (
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-white border border-sky-200 rounded-xl">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-white dark:bg-[#11192A] border border-sky-200 dark:border-sky-500/35 rounded-xl">
               <div className="flex items-center gap-2.5 min-w-0">
                 {activeMediaType === 'image' && safePreviewUrl ? (
                   <img
                     src={safePreviewUrl}
                     alt={value.mediaName || 'Auto-reply preview'}
-                    className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                    className="w-10 h-10 rounded-lg object-cover border border-slate-200 dark:border-slate-800 shrink-0"
                   />
                 ) : activeMediaType === 'video' ? (
-                  <span className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/45 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Video className="w-4 h-4" />
                   </span>
                 ) : activeMediaType === 'document' ? (
-                  <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/45 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                     <FileText className="w-4 h-4" />
                   </span>
                 ) : (
-                  <span className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/45 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <ImageIcon className="w-4 h-4" />
                   </span>
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-800 truncate">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
                     {value.mediaName ||
                       (activeMediaType === 'image'
                         ? 'Image Attachment Ready'
@@ -389,7 +389,7 @@ const RichMediaLinkControls: React.FC<{
                         ? 'Video Attachment Ready'
                         : 'File Attachment Ready')}
                   </p>
-                  <p className="text-[10px] text-slate-500 truncate">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                     {value.mediaId
                       ? `Uploaded to Meta Cloud API (ID: ${value.mediaId.slice(0, 18)}...)`
                       : safePreviewUrl}
@@ -405,7 +405,7 @@ const RichMediaLinkControls: React.FC<{
                     mediaName: '',
                   })
                 }
-                className="p-1 text-slate-400 hover:text-red-600 rounded-lg cursor-pointer shrink-0"
+                className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 rounded-lg cursor-pointer shrink-0"
                 title="Remove attachment"
               >
                 <X className="w-3.5 h-3.5" />
@@ -416,7 +416,7 @@ const RichMediaLinkControls: React.FC<{
       )}
 
       {(showLinkInputs || value.linkUrl || value.linkTitle) && (
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 border-t border-[#E6EDF6]">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 border-t border-[#E6EDF6] dark:border-slate-800/80">
           <div className="sm:col-span-5">
             <input
               type="text"
@@ -442,7 +442,7 @@ const RichMediaLinkControls: React.FC<{
                 onChange({ linkUrl: '', linkTitle: '' });
                 setShowLinkInputs(false);
               }}
-              className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg cursor-pointer"
+              className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 rounded-lg cursor-pointer"
               title="Remove link"
             >
               <X className="w-3.5 h-3.5" />
@@ -588,22 +588,22 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
       <div className="lg:col-span-8 space-y-5 overflow-y-auto pr-0.5">
         {/* 0. Welcome Greeting Message (Auto-Greeting on First Customer Message) */}
         <section className="card-3d rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EDF6] pb-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3.5">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <span className="nav-icon-pod text-emerald-600">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <span className="nav-icon-pod text-emerald-600 dark:text-emerald-400">
                   <MessageSquareHeart className="w-4 h-4" />
                 </span>
                 Welcome Greeting Message (Auto-Greeting)
               </h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Automatically greets customers when they message your WhatsApp number for the first
-                time or after a cooldown window. Use <code className="font-mono text-sky-700">{'{name}'}</code>{' '}
+                time or after a cooldown window. Use <code className="font-mono text-sky-700 dark:text-sky-300">{'{name}'}</code>{' '}
                 to personalize with the customer&apos;s WhatsApp name.
               </p>
             </div>
             <div className="flex items-center gap-2.5">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={greetingConfig.enabled}
@@ -628,7 +628,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-8">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 WhatsApp Greeting Message Text
               </label>
               <textarea
@@ -640,10 +640,10 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                 className="input-3d w-full px-3 py-2 text-xs rounded-xl leading-relaxed"
               />
               <div className="flex items-center justify-between mt-1">
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
                   Tip: Triggers automatically even when no keyword rule matches.
                 </p>
-                <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
                   {greetingConfig.message.length} / 1024
                 </span>
               </div>
@@ -651,7 +651,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
 
             <div className="md:col-span-4 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Send Greeting Frequency
                 </label>
                 <select
@@ -669,7 +669,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
               </div>
 
               <div className="well-3d p-3 rounded-xl">
-                <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={greetingConfig.autoAssignRoundRobin !== false}
@@ -699,15 +699,15 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
 
         {/* 1. Trigger Keyword Rules Table/Builder */}
         <section className="card-3d rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EDF6] pb-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3.5">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <span className="nav-icon-pod text-sky-600">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
                   <KeyRound className="w-4 h-4" />
                 </span>
                 Keyword &amp; Pattern Auto-Reply Rules
               </h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Evaluated in priority order before Gemini AI. Supports exact words, comma-separated
                 phrases, or regular expressions.
               </p>
@@ -717,7 +717,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleLoadStarters}
-                  className="btn-4d-white px-3 py-1.5 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap"
+                  className="btn-4d-white px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap"
                 >
                   Load Starter Rules
                 </button>
@@ -735,8 +735,8 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
           </div>
 
           {!draft.enabled && (
-            <div className="px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-red-800 font-medium">
+            <div className="px-3.5 py-2.5 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-red-800 dark:text-rose-200 font-medium">
                 Auto-Reply Automation is currently <strong>Paused</strong>. Incoming keywords will not trigger replies until activated.
               </p>
               <button
@@ -751,8 +751,8 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
           )}
 
           {hasUnsavedChanges && onSave && (
-            <div className="px-3.5 py-2.5 bg-amber-50 border border-amber-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-amber-900 font-medium">
+            <div className="px-3.5 py-2.5 bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-500/40 rounded-xl flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-amber-900 dark:text-amber-200 font-medium">
                 You have unsaved keyword rule changes. Save &amp; Publish to activate them for live WhatsApp auto-replies.
               </p>
               <button
@@ -769,8 +769,8 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
 
           {rules.length === 0 ? (
             <div className="well-3d p-6 border-dashed border-[#C7D9EE] rounded-2xl text-center space-y-2">
-              <p className="text-xs font-semibold text-slate-700">No keyword rules configured yet</p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">No keyword rules configured yet</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Add exact, contains, or regex triggers to answer common questions instantaneously
                 and route leads to Sales or Support.
               </p>
@@ -793,7 +793,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                       }`}
                     >
                       <div className="grid grid-cols-12 gap-2.5 items-center">
-                        <label className="col-span-2 sm:col-span-1 flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                        <label className="col-span-2 sm:col-span-1 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={rule.enabled}
@@ -866,7 +866,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => handleDeleteRule(rule.id)}
-                            className="btn-4d-icon p-1.5 text-slate-500 hover:text-red-600 rounded-xl cursor-pointer"
+                            className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-rose-400 rounded-xl cursor-pointer"
                             title="Delete rule"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -876,7 +876,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
 
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                         <div className="md:col-span-5">
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                             {rule.matchType === 'regex'
                               ? 'Regular Expression (case-insensitive)'
                               : 'Keywords / Phrases (comma-separated)'}
@@ -897,12 +897,12 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                             }`}
                           />
                           {regexError && (
-                            <p className="text-[11px] text-red-600 mt-1">{regexError}</p>
+                            <p className="text-[11px] text-red-600 dark:text-rose-400 mt-1">{regexError}</p>
                           )}
                         </div>
 
                         <div className="md:col-span-7">
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                             WhatsApp Auto-Reply Message / Caption
                           </label>
                           <textarea
@@ -938,20 +938,20 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
 
         {/* 2. Gemini AI Intent Auto-Reply & Business Hours / Human Fallback */}
         <section className="card-3d rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EDF6] pb-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3.5">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <span className="nav-icon-pod text-sky-600">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
                   <Sparkles className="w-4 h-4" />
                 </span>
                 AI-Assisted Intent Auto-Reply (Gemini)
               </h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 When no keyword rule matches, classify customer intent and draft grounded replies
                 using your business context.
               </p>
             </div>
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={aiConfig.enabled}
@@ -964,7 +964,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Business Context &amp; Knowledge Base
               </label>
               <textarea
@@ -975,14 +975,14 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                 placeholder="Describe your products, pricing, refund policies, onboarding steps, and support SLAs..."
                 className="input-3d w-full px-3 py-2 text-xs rounded-xl leading-relaxed"
               />
-              <p className="text-[11px] text-slate-400 mt-1 text-right font-mono tabular-nums">
+              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 text-right font-mono tabular-nums">
                 {aiConfig.businessContext.length} / 2000
               </p>
             </div>
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Reply Tone
                 </label>
                 <select
@@ -1001,7 +1001,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
               </div>
 
               <div className="well-3d p-3 rounded-xl space-y-2">
-                <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={aiConfig.activeHoursOnly}
@@ -1010,7 +1010,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                   />
                   <span>Restrict AI replies to active business hours</span>
                 </label>
-                <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={aiConfig.fallbackToHuman}
@@ -1024,14 +1024,14 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
           </div>
 
           {/* Active Hours & Human Fallback Controls */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#E6EDF6]">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                   Active Business Hours
                 </span>
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.businessHours.enabled}
@@ -1085,8 +1085,8 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
             </div>
 
             <div className="space-y-2.5">
-              <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-indigo-600" />
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                 Human Escalation &amp; Fallback
               </span>
               <input
@@ -1117,21 +1117,21 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
 
       {/* Right 4 Columns: Live Keyword & Gemini AI Matcher Tester */}
       <aside className="lg:col-span-4 card-3d rounded-2xl p-5 flex flex-col gap-4">
-        <div className="border-b border-[#E6EDF6] pb-3.5">
-          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <span className="nav-icon-pod text-sky-600">
+        <div className="border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3.5">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
               <Bot className="w-4 h-4" />
             </span>
             Live Bot &amp; Keyword Tester
           </h3>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Test your unsaved keyword rules, regex patterns, and Gemini AI replies in real time.
           </p>
         </div>
 
         <div className="space-y-3">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Test Customer Name
             </label>
             <input
@@ -1143,7 +1143,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Simulated Customer Message
             </label>
             <textarea
@@ -1172,14 +1172,14 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                 key={sample}
                 type="button"
                 onClick={() => void handleRunLiveTest(sample)}
-                className="btn-4d-white px-2.5 py-1 text-[11px] font-medium text-sky-700 rounded-lg cursor-pointer text-left"
+                className="btn-4d-white px-2.5 py-1 text-[11px] font-medium text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer text-left"
               >
                 {sample}
               </button>
             ))}
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
             <input
               type="checkbox"
               checked={simulateOutsideHours}
@@ -1204,7 +1204,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
               type="button"
               disabled={!testMessage.trim()}
               onClick={() => void onTestInSimulator(testMessage.trim())}
-              className="btn-4d-white inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-sky-700 disabled:opacity-50 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 disabled:opacity-50 rounded-xl cursor-pointer whitespace-nowrap"
               title="Send through live Webhook Simulator into Shared Inbox"
             >
               Send to Inbox
@@ -1214,10 +1214,10 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
         </div>
 
         {/* Result Output */}
-        <div className="flex-1 pt-3 border-t border-[#E6EDF6] space-y-3">
+        <div className="flex-1 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80 space-y-3">
           {testError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <div className="p-3 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl text-xs text-red-800 dark:text-rose-200 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <span>{testError}</span>
             </div>
           )}
@@ -1226,37 +1226,37 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
             <div className="space-y-3">
               <div className="well-3d p-3 rounded-xl space-y-1.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900 flex items-center gap-1.5">
+                  <span className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                     <CheckCircle2
                       className={`w-3.5 h-3.5 ${
-                        testResponse.result.matched ? 'text-emerald-600' : 'text-slate-400'
+                        testResponse.result.matched ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
                       }`}
                     />
                     {sourceLabelMap[testResponse.result.source] || testResponse.result.source}
                   </span>
                   {typeof testResponse.result.confidence === 'number' && (
-                    <span className="font-mono tabular-nums text-[11px] text-sky-700 font-semibold">
+                    <span className="font-mono tabular-nums text-[11px] text-sky-700 dark:text-sky-300 font-semibold">
                       {Math.round(testResponse.result.confidence * 100)}% conf
                     </span>
                   )}
                 </div>
 
                 {testResponse.result.matchedRuleLabel && (
-                  <p className="text-[11px] text-slate-600">
-                    Rule: <strong className="text-slate-800">{testResponse.result.matchedRuleLabel}</strong>{' '}
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    Rule: <strong className="text-slate-800 dark:text-slate-200">{testResponse.result.matchedRuleLabel}</strong>{' '}
                     ({testResponse.result.matchType})
                   </p>
                 )}
 
                 {testResponse.result.detectedIntent && !testResponse.result.matchedRuleLabel && (
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
                     Intent:{' '}
-                    <strong className="text-slate-800">{testResponse.result.detectedIntent}</strong>
+                    <strong className="text-slate-800 dark:text-slate-200">{testResponse.result.detectedIntent}</strong>
                   </p>
                 )}
 
                 {testResponse.result.routeToTeam && (
-                  <p className="text-[11px] text-indigo-700 font-medium">
+                  <p className="text-[11px] text-indigo-700 dark:text-indigo-300 font-medium">
                     Auto-Route Team: {testResponse.result.routeToTeam}
                   </p>
                 )}
@@ -1268,28 +1268,28 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
               testResponse.result.linkUrl ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold text-slate-500">
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       Generated WhatsApp Reply
                     </p>
                     {testResponse.result.mediaType && testResponse.result.mediaType !== 'text' && (
-                      <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded-md bg-sky-100 text-sky-800">
+                      <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded-md bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-300">
                         {testResponse.result.mediaType}
                       </span>
                     )}
                   </div>
-                  <div className="p-3.5 bg-gradient-to-b from-[#F0F9FF] to-[#E2F3FE] border border-sky-200 rounded-xl text-xs text-slate-900 leading-relaxed space-y-2 shadow-[inset_0_1px_0_#fff]">
+                  <div className="p-3.5 bg-gradient-to-b from-[#F0F9FF] to-[#E2F3FE] border border-sky-200 dark:border-sky-500/35 rounded-xl text-xs text-slate-900 dark:text-slate-100 leading-relaxed space-y-2 shadow-[inset_0_1px_0_#fff] dark:shadow-none">
                     {testResponse.result.mediaType === 'image' && (
                       testResponse.result.mediaUrl &&
                       /^https?:\/\//i.test(testResponse.result.mediaUrl) ? (
                         <img
                           src={testResponse.result.mediaUrl}
                           alt={testResponse.result.mediaName || 'Matched image'}
-                          className="w-full max-h-40 object-cover rounded-lg border border-sky-200"
+                          className="w-full max-h-40 object-cover rounded-lg border border-sky-200 dark:border-sky-500/35"
                         />
                       ) : (
-                        <div className="flex items-center gap-2 p-2 bg-white/85 border border-sky-200 rounded-lg">
-                          <ImageIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span className="text-[11px] font-semibold text-slate-800 truncate">
+                        <div className="flex items-center gap-2 p-2 bg-white/85 dark:bg-[#11192A]/85 border border-sky-200 dark:border-sky-500/35 rounded-lg">
+                          <ImageIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate">
                             {testResponse.result.mediaName || 'Uploaded Image (Meta Media ID)'}
                           </span>
                         </div>
@@ -1302,12 +1302,12 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                         <video
                           controls
                           src={testResponse.result.mediaUrl}
-                          className="w-full max-h-40 rounded-lg border border-sky-200 bg-black"
+                          className="w-full max-h-40 rounded-lg border border-sky-200 dark:border-sky-500/35 bg-black"
                         />
                       ) : (
-                        <div className="flex items-center gap-2 p-2 bg-white/85 border border-sky-200 rounded-lg">
-                          <Video className="w-4 h-4 text-indigo-600 shrink-0" />
-                          <span className="text-[11px] font-semibold text-slate-800 truncate">
+                        <div className="flex items-center gap-2 p-2 bg-white/85 dark:bg-[#11192A]/85 border border-sky-200 dark:border-sky-500/35 rounded-lg">
+                          <Video className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                          <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate">
                             {testResponse.result.mediaName || 'Uploaded Video (Meta Media ID)'}
                           </span>
                         </div>
@@ -1315,10 +1315,10 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                     )}
 
                     {testResponse.result.mediaType === 'document' && (
-                      <div className="flex items-center justify-between gap-2 p-2 bg-white/85 border border-sky-200 rounded-lg">
+                      <div className="flex items-center justify-between gap-2 p-2 bg-white/85 dark:bg-[#11192A]/85 border border-sky-200 dark:border-sky-500/35 rounded-lg">
                         <div className="flex items-center gap-2 min-w-0">
-                          <FileText className="w-4 h-4 text-amber-600 shrink-0" />
-                          <span className="text-[11px] font-semibold text-slate-800 truncate">
+                          <FileText className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate">
                             {testResponse.result.mediaName || 'Attached File / Document'}
                           </span>
                         </div>
@@ -1328,7 +1328,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                               href={testResponse.result.mediaUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:underline shrink-0"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:underline shrink-0"
                             >
                               Open
                               <ExternalLink className="w-3 h-3" />
@@ -1348,7 +1348,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                                 href={part}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-sky-700 underline font-medium break-all"
+                                className="text-sky-700 dark:text-sky-300 underline font-medium break-all"
                               >
                                 {part}
                               </a>
@@ -1361,7 +1361,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   No keyword rule matched and Gemini AI auto-reply is currently turned off. The
                   message will be routed directly to the Shared Inbox queue.
                 </p>
@@ -1370,7 +1370,7 @@ export const KeywordAiBotPanel: React.FC<KeywordAiBotPanelProps> = ({
           )}
 
           {!testError && !testResponse && (
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-400 dark:text-slate-500 leading-relaxed">
               Click <strong>Test Match Live</strong> to verify whether a customer message hits a
               keyword rule, invokes Gemini AI, triggers out-of-hours, or escalates to a human agent.
             </p>

@@ -188,21 +188,21 @@ function getStatusDisplay(status: TemplateStatus): {
     case 'APPROVED':
       return {
         label: 'APPROVED',
-        textClass: 'text-emerald-700',
-        icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />,
+        textClass: 'text-emerald-700 dark:text-emerald-300',
+        icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />,
       };
     case 'PENDING':
     case 'IN_APPEAL':
       return {
         label: status === 'IN_APPEAL' ? 'IN APPEAL' : 'PENDING REVIEW',
-        textClass: 'text-amber-700',
-        icon: <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />,
+        textClass: 'text-amber-700 dark:text-amber-400',
+        icon: <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />,
       };
     case 'REJECTED':
       return {
         label: 'REJECTED',
-        textClass: 'text-red-600',
-        icon: <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />,
+        textClass: 'text-red-600 dark:text-rose-400',
+        icon: <XCircle className="w-3.5 h-3.5 text-red-600 dark:text-rose-400 shrink-0" />,
       };
     case 'PAUSED':
     case 'FLAGGED':
@@ -214,8 +214,8 @@ function getStatusDisplay(status: TemplateStatus): {
     default:
       return {
         label: status.replace(/_/g, ' '),
-        textClass: 'text-slate-600',
-        icon: <AlertTriangle className="w-3.5 h-3.5 text-slate-500 shrink-0" />,
+        textClass: 'text-slate-600 dark:text-slate-400',
+        icon: <AlertTriangle className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />,
       };
   }
 }
@@ -520,14 +520,14 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             setStatusFilter('ALL');
           }}
           className={`card-3d-lift rounded-2xl p-4 text-left cursor-pointer ${
-            viewMode === 'list' && statusFilter === 'ALL' ? 'border-sky-300' : ''
+            viewMode === 'list' && statusFilter === 'ALL' ? 'border-sky-300 dark:border-sky-500/45' : ''
           }`}
         >
-          <p className="text-[11px] font-medium text-slate-500">Total WABA Templates</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total WABA Templates</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
             {counts.total}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">Synced with Meta</p>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Synced with Meta</p>
         </button>
 
         <button
@@ -537,14 +537,14 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             setStatusFilter('APPROVED');
           }}
           className={`card-3d-lift rounded-2xl p-4 text-left cursor-pointer ${
-            viewMode === 'list' && statusFilter === 'APPROVED' ? 'border-emerald-300' : ''
+            viewMode === 'list' && statusFilter === 'APPROVED' ? 'border-emerald-300 dark:border-emerald-500/45' : ''
           }`}
         >
-          <p className="text-[11px] font-medium text-emerald-700">Meta Approved</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 mt-1">
+          <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Meta Approved</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
             {counts.approved}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">Ready to send live</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ready to send live</p>
         </button>
 
         <button
@@ -554,14 +554,14 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             setStatusFilter('PENDING');
           }}
           className={`card-3d-lift rounded-2xl p-4 text-left cursor-pointer ${
-            viewMode === 'list' && statusFilter === 'PENDING' ? 'border-amber-300' : ''
+            viewMode === 'list' && statusFilter === 'PENDING' ? 'border-amber-300 dark:border-amber-500/45' : ''
           }`}
         >
-          <p className="text-[11px] font-medium text-amber-700">Pending Review</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-amber-700 mt-1">
+          <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Pending Review</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-1">
             {counts.pending}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">In Meta review queue</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">In Meta review queue</p>
         </button>
 
         <button
@@ -571,14 +571,14 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             setStatusFilter('REJECTED');
           }}
           className={`card-3d-lift rounded-2xl p-4 text-left cursor-pointer ${
-            viewMode === 'list' && statusFilter === 'REJECTED' ? 'border-red-300' : ''
+            viewMode === 'list' && statusFilter === 'REJECTED' ? 'border-red-300 dark:border-rose-500/45' : ''
           }`}
         >
-          <p className="text-[11px] font-medium text-red-600">Rejected</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-red-600 mt-1">
+          <p className="text-[11px] font-medium text-red-600 dark:text-rose-400">Rejected</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-red-600 dark:text-rose-400 mt-1">
             {counts.rejected}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">Needs edit &amp; resubmit</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Needs edit &amp; resubmit</p>
         </button>
 
         <button
@@ -588,14 +588,14 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             setStatusFilter('OTHER');
           }}
           className={`card-3d-lift rounded-2xl p-4 text-left cursor-pointer col-span-2 lg:col-span-1 ${
-            viewMode === 'list' && statusFilter === 'OTHER' ? 'border-slate-300' : ''
+            viewMode === 'list' && statusFilter === 'OTHER' ? 'border-slate-300 dark:border-slate-700' : ''
           }`}
         >
-          <p className="text-[11px] font-medium text-slate-500">Paused / Disabled</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-slate-700 mt-1">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Paused / Disabled</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-slate-700 dark:text-slate-300 mt-1">
             {counts.other}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">Quality / limit flags</p>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Quality / limit flags</p>
         </button>
       </div>
 
@@ -606,23 +606,23 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back to All Templates
             </button>
           ) : (
-            <span className="nav-icon-pod text-sky-600">
+            <span className="nav-icon-pod text-sky-600 dark:text-sky-400">
               <LayoutTemplate className="w-4 h-4" />
             </span>
           )}
           <div>
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {viewMode === 'create'
                 ? 'Create New Meta WhatsApp Template'
                 : 'Meta WhatsApp Template Studio & Live Approval Tracker'}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {viewMode === 'create'
                 ? 'Submit directly to Meta Graph API for approval — live status updates right here.'
                 : lastSyncedAt
@@ -633,7 +633,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex items-center gap-2 px-3 py-2 well-3d rounded-xl text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap">
+          <label className="inline-flex items-center gap-2 px-3 py-2 well-3d rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer whitespace-nowrap">
             <input
               type="checkbox"
               checked={autoPoll}
@@ -647,7 +647,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             type="button"
             disabled={syncing}
             onClick={() => void handleManualSync()}
-            className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
             {syncing ? 'Checking Meta...' : 'Sync Status from Meta'}
@@ -677,9 +677,9 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             className="lg:col-span-7 card-3d rounded-2xl p-6 space-y-5"
           >
             {/* 1-Click Starter Presets */}
-            <div className="space-y-2 pb-4 border-b border-[#E6EDF6]">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <Sparkles className="w-3.5 h-3.5 text-sky-600" />
+            <div className="space-y-2 pb-4 border-b border-[#E6EDF6] dark:border-slate-800/80">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                 Quick 1-Click Starter Presets
               </div>
               <div className="flex flex-wrap gap-2">
@@ -688,7 +688,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                     key={preset.name}
                     type="button"
                     onClick={() => handleApplyPreset(preset)}
-                    className="btn-4d-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+                    className="btn-4d-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
                   >
                     {preset.label}
                   </button>
@@ -699,7 +699,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             {/* Name, Category, Language */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="md:col-span-1 space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Template Name
                 </label>
                 <input
@@ -710,11 +710,11 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                   placeholder="e.g. order_update_v1"
                   className="input-3d w-full px-3 py-2 text-xs font-mono rounded-xl"
                 />
-                <p className="text-[10px] text-slate-400">Lowercase letters, numbers, _ only</p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500">Lowercase letters, numbers, _ only</p>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">Category</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Category</label>
                 <select
                   value={tplCategory}
                   onChange={(e) =>
@@ -731,7 +731,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">Language</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Language</label>
                 <select
                   value={tplLanguage}
                   onChange={(e) => setTplLanguage(e.target.value)}
@@ -747,12 +747,12 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             </div>
 
             {tplCategory === 'AUTHENTICATION' ? (
-              <div className="well-3d p-4 rounded-xl space-y-2 text-xs text-slate-700">
-                <p className="font-bold text-slate-900">Meta Official OTP Format</p>
+              <div className="well-3d p-4 rounded-xl space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                <p className="font-bold text-slate-900 dark:text-slate-100">Meta Official OTP Format</p>
                 <p className="leading-relaxed">
                   Meta automatically generates the security message (
                   <span className="font-mono">{`{{1}} is your verification code.`}</span>) with a
-                  10-minute expiry footer and a one-tap <strong className="text-slate-900">Copy Code</strong>{' '}
+                  10-minute expiry footer and a one-tap <strong className="text-slate-900 dark:text-slate-100">Copy Code</strong>{' '}
                   button for fastest approval.
                 </p>
               </div>
@@ -761,10 +761,10 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 {/* Optional Header */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-700">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Header Text (Optional)
                     </label>
-                    <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                    <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
                       {tplHeader.length}/60
                     </span>
                   </div>
@@ -790,18 +790,18 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 {/* Body Editor */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-slate-700">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Message Body (Required)
                     </label>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={handleInsertVariable}
-                        className="btn-4d-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer whitespace-nowrap"
+                        className="btn-4d-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer whitespace-nowrap"
                       >
                         + Add Variable {`{{${detectedVarCount + 1}}}`}
                       </button>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                      <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
                         {tplBody.length}/1024
                       </span>
                     </div>
@@ -821,18 +821,18 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 {detectedVarCount > 0 && (
                   <div className="well-3d p-4 rounded-xl space-y-2.5">
                     <div>
-                      <p className="text-xs font-bold text-slate-800">
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         Sample Values for Meta Review (Required for {detectedVarCount} variable
                         {detectedVarCount > 1 ? 's' : ''})
                       </p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Meta checks realistic example values before approving your template.
                       </p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {Array.from({ length: detectedVarCount }, (_, idx) => (
                         <div key={idx} className="space-y-1">
-                          <label className="text-[11px] font-mono font-semibold text-sky-700">
+                          <label className="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-300">
                             Example for {`{{${idx + 1}}}`}
                           </label>
                           <input
@@ -856,10 +856,10 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 {/* Optional Footer */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-700">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Footer Text (Optional)
                     </label>
-                    <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                    <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
                       {tplFooter.length}/60
                     </span>
                   </div>
@@ -874,13 +874,13 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 </div>
 
                 {/* Interactive Buttons Builder */}
-                <div className="space-y-3 pt-3 border-t border-[#E6EDF6]">
+                <div className="space-y-3 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-xs font-semibold text-slate-800">
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                         Interactive Buttons (Optional · {tplButtons.length}/3)
                       </p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Add Quick Reply, Website URL, Phone Call, or Copy Code buttons.
                       </p>
                     </div>
@@ -889,36 +889,36 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                         type="button"
                         disabled={tplButtons.length >= 3}
                         onClick={() => handleAddButton('QUICK_REPLY')}
-                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 rounded-lg cursor-pointer disabled:opacity-40"
+                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-lg cursor-pointer disabled:opacity-40"
                       >
-                        <Reply className="w-3 h-3 text-sky-600" />
+                        <Reply className="w-3 h-3 text-sky-600 dark:text-sky-400" />
                         Quick Reply
                       </button>
                       <button
                         type="button"
                         disabled={tplButtons.length >= 3}
                         onClick={() => handleAddButton('URL')}
-                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 rounded-lg cursor-pointer disabled:opacity-40"
+                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-lg cursor-pointer disabled:opacity-40"
                       >
-                        <ExternalLink className="w-3 h-3 text-sky-600" />
+                        <ExternalLink className="w-3 h-3 text-sky-600 dark:text-sky-400" />
                         Website URL
                       </button>
                       <button
                         type="button"
                         disabled={tplButtons.length >= 3}
                         onClick={() => handleAddButton('PHONE_NUMBER')}
-                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 rounded-lg cursor-pointer disabled:opacity-40"
+                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-lg cursor-pointer disabled:opacity-40"
                       >
-                        <Phone className="w-3 h-3 text-sky-600" />
+                        <Phone className="w-3 h-3 text-sky-600 dark:text-sky-400" />
                         Phone
                       </button>
                       <button
                         type="button"
                         disabled={tplButtons.length >= 3}
                         onClick={() => handleAddButton('COPY_CODE')}
-                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 rounded-lg cursor-pointer disabled:opacity-40"
+                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 rounded-lg cursor-pointer disabled:opacity-40"
                       >
-                        <KeyRound className="w-3 h-3 text-sky-600" />
+                        <KeyRound className="w-3 h-3 text-sky-600 dark:text-sky-400" />
                         Copy Code
                       </button>
                     </div>
@@ -931,7 +931,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                           key={idx}
                           className="well-3d p-3 rounded-xl flex flex-wrap items-center gap-2.5"
                         >
-                          <span className="text-[10px] font-mono font-bold text-sky-700 w-24 shrink-0">
+                          <span className="text-[10px] font-mono font-bold text-sky-700 dark:text-sky-300 w-24 shrink-0">
                             {btn.type.replace('_', ' ')}
                           </span>
                           <input
@@ -991,7 +991,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                             onClick={() =>
                               setTplButtons((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="btn-4d-icon p-1.5 text-slate-400 hover:text-red-600 rounded-lg cursor-pointer"
+                            className="btn-4d-icon p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 rounded-lg cursor-pointer"
                             title="Remove button"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -1005,16 +1005,16 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
             )}
 
             {formError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 leading-relaxed">
+              <div className="p-3 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl text-xs text-red-800 dark:text-rose-200 leading-relaxed">
                 {formError}
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#E6EDF6]">
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#E6EDF6] dark:border-slate-800/80">
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer"
+                className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 rounded-xl cursor-pointer"
               >
                 Cancel
               </button>
@@ -1031,14 +1031,14 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
 
           {/* Right Live WhatsApp Phone Preview */}
           <aside className="lg:col-span-5 card-3d rounded-2xl p-6 space-y-4 sticky top-4">
-            <div className="flex items-center justify-between border-b border-[#E6EDF6] pb-3">
+            <div className="flex items-center justify-between border-b border-[#E6EDF6] dark:border-slate-800/80 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Live WhatsApp Preview</h3>
-                <p className="text-xs text-slate-500">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Live WhatsApp Preview</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Exact customer view with sample variables applied.
                 </p>
               </div>
-              <span className="text-[11px] font-mono font-semibold text-sky-700">
+              <span className="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-300">
                 {tplCategory} · {tplLanguage}
               </span>
             </div>
@@ -1047,27 +1047,27 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
               <div className="card-3d rounded-2xl overflow-hidden max-w-sm mx-auto">
                 <div className="p-4 space-y-2">
                   {previewHeader && (
-                    <p className="text-xs font-bold text-slate-900">{previewHeader}</p>
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{previewHeader}</p>
                   )}
-                  <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+                  <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                     {previewBody || 'Your WhatsApp message body will appear here...'}
                   </p>
                   {(tplCategory === 'AUTHENTICATION' || tplFooter) && (
-                    <p className="text-[11px] text-slate-400 pt-1">
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 pt-1">
                       {tplCategory === 'AUTHENTICATION'
                         ? 'This code expires in 10 minutes.'
                         : tplFooter}
                     </p>
                   )}
-                  <p className="text-[10px] font-mono tabular-nums text-slate-400 text-right">
+                  <p className="text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500 text-right">
                     {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
 
                 {(tplCategory === 'AUTHENTICATION' || tplButtons.length > 0) && (
-                  <div className="border-t border-[#E6EDF6] divide-y divide-[#E6EDF6] bg-[#FAFDFE]">
+                  <div className="border-t border-[#E6EDF6] dark:border-slate-800/80 divide-y divide-[#E6EDF6] dark:divide-slate-800/80 bg-[#FAFDFE]">
                     {tplCategory === 'AUTHENTICATION' ? (
-                      <div className="py-2.5 px-3 text-center text-xs font-semibold text-sky-700 flex items-center justify-center gap-1.5">
+                      <div className="py-2.5 px-3 text-center text-xs font-semibold text-sky-700 dark:text-sky-300 flex items-center justify-center gap-1.5">
                         <Copy className="w-3.5 h-3.5" />
                         Copy Code
                       </div>
@@ -1075,7 +1075,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                       tplButtons.map((btn, idx) => (
                         <div
                           key={idx}
-                          className="py-2.5 px-3 text-center text-xs font-semibold text-sky-700 flex items-center justify-center gap-1.5"
+                          className="py-2.5 px-3 text-center text-xs font-semibold text-sky-700 dark:text-sky-300 flex items-center justify-center gap-1.5"
                         >
                           {btn.type === 'URL' && <ExternalLink className="w-3.5 h-3.5" />}
                           {btn.type === 'PHONE_NUMBER' && <Phone className="w-3.5 h-3.5" />}
@@ -1089,13 +1089,13 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 )}
               </div>
 
-              <div className="text-center text-[11px] font-mono text-slate-500">
-                Meta Name: <strong className="text-slate-800">{tplName || 'untitled_template'}</strong>
+              <div className="text-center text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                Meta Name: <strong className="text-slate-800 dark:text-slate-200">{tplName || 'untitled_template'}</strong>
               </div>
             </div>
 
-            <div className="well-3d p-4 rounded-xl text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
-              <p className="font-bold text-slate-800">Meta Fast-Approval Checklist</p>
+            <div className="well-3d p-4 rounded-xl text-[11px] text-slate-600 dark:text-slate-400 space-y-1.5 leading-relaxed">
+              <p className="font-bold text-slate-800 dark:text-slate-200">Meta Fast-Approval Checklist</p>
               <p>• Most Utility &amp; Authentication templates approve within 30 seconds – 5 minutes.</p>
               <p>• Do not start or end the body with a variable like {`{{1}}`}.</p>
               <p>• Click <strong>Sync Status from Meta</strong> or enable <strong>Auto-Check (30s)</strong> to watch status switch from <strong>PENDING</strong> to <strong>APPROVED</strong> live.</p>
@@ -1105,7 +1105,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
       ) : (
         /* VIEW 2: ALL TEMPLATES & LIVE META APPROVAL TRACKER */
         <div className="card-3d rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E6EDF6] bg-white flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 bg-white dark:bg-[#11192A] flex flex-wrap items-center justify-between gap-3">
             <div className="segmented-3d-track inline-flex p-1 rounded-xl gap-1 flex-wrap">
               {(
                 [
@@ -1148,7 +1148,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
               </select>
 
               <div className="relative min-w-[200px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchTerm}
@@ -1161,11 +1161,11 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
           </div>
 
           {filteredTemplates.length === 0 ? (
-            <div className="p-12 text-center space-y-3 bg-white">
-              <p className="text-sm font-semibold text-slate-800">
+            <div className="p-12 text-center space-y-3 bg-white dark:bg-[#11192A]">
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 No WhatsApp templates match this filter
               </p>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
                 Click &ldquo;Sync Status from Meta&rdquo; to load all templates from your Meta
                 WhatsApp Business Account, or create a brand new template right now.
               </p>
@@ -1173,7 +1173,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleManualSync()}
-                  className="btn-4d-white inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer"
+                  className="btn-4d-white inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Sync from Meta
@@ -1189,7 +1189,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-[#EEF3F9] bg-white">
+            <div className="divide-y divide-[#EEF3F9] dark:divide-slate-800/80 bg-white dark:bg-[#11192A]">
               {filteredTemplates.map((tpl) => {
                 const statusInfo = getStatusDisplay(tpl.status);
                 const isApproved = tpl.status === 'APPROVED';
@@ -1201,11 +1201,11 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 return (
                   <div
                     key={tpl.id}
-                    className="p-5 hover:bg-[#FAFDFE] transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-4"
+                    className="p-5 hover:bg-[#FAFDFE] dark:hover:bg-slate-800/60 transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-4"
                   >
                     <div className="space-y-2 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="text-sm font-bold font-mono text-slate-900 truncate">
+                        <h3 className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 truncate">
                           {tpl.name}
                         </h3>
                         <span className="text-slate-300">·</span>
@@ -1216,7 +1216,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                           {statusInfo.label}
                         </span>
                         <span className="text-slate-300">·</span>
-                        <span className="text-xs text-slate-600 font-medium">
+                        <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">
                           {tpl.category} / {tpl.language}
                         </span>
                         {tpl.qualityScore && tpl.qualityScore !== 'UNKNOWN' && (
@@ -1225,10 +1225,10 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                             <span
                               className={`text-[11px] font-mono font-semibold ${
                                 tpl.qualityScore === 'GREEN'
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-700 dark:text-emerald-300'
                                   : tpl.qualityScore === 'YELLOW'
-                                  ? 'text-amber-700'
-                                  : 'text-red-600'
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-red-600 dark:text-rose-400'
                               }`}
                             >
                               Quality: {tpl.qualityScore}
@@ -1238,7 +1238,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                         {tpl.metaTemplateId && (
                           <>
                             <span className="text-slate-300">·</span>
-                            <span className="text-[11px] font-mono text-slate-400">
+                            <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
                               ID: {tpl.metaTemplateId}
                             </span>
                           </>
@@ -1246,24 +1246,24 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                       </div>
 
                       {tpl.headerText && (
-                        <p className="text-xs font-semibold text-slate-800">{tpl.headerText}</p>
+                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{tpl.headerText}</p>
                       )}
                       {isMediaHeader && (
-                        <p className="text-[11px] font-mono text-amber-700">
+                        <p className="text-[11px] font-mono text-amber-700 dark:text-amber-400">
                           Media Header Format: {tpl.headerFormat}
                         </p>
                       )}
 
-                      <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed max-w-3xl">
+                      <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed max-w-3xl">
                         {tpl.bodyText}
                       </p>
 
                       {tpl.footerText && (
-                        <p className="text-[11px] text-slate-400">{tpl.footerText}</p>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500">{tpl.footerText}</p>
                       )}
 
                       {tpl.buttons && tpl.buttons.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-sky-700 font-medium">
+                        <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-sky-700 dark:text-sky-300 font-medium">
                           {tpl.buttons.map((b, i) => (
                             <span
                               key={i}
@@ -1280,7 +1280,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                       )}
 
                       {tpl.status === 'REJECTED' && (
-                        <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-900 space-y-1 max-w-3xl">
+                        <div className="mt-2 p-3 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl text-xs text-red-900 dark:text-rose-200 space-y-1 max-w-3xl">
                           <p className="font-bold">
                             Meta Rejected{tpl.rejectedReason ? `: ${tpl.rejectedReason}` : ''}
                           </p>
@@ -1307,10 +1307,10 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCloneTemplate(tpl)}
-                        className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 rounded-xl cursor-pointer whitespace-nowrap"
+                        className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
                         title="Clone and edit as a new Meta template"
                       >
-                        <Copy className="w-3.5 h-3.5 text-sky-600" />
+                        <Copy className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                         {tpl.status === 'REJECTED' ? 'Fix & Resubmit' : 'Clone'}
                       </button>
 
@@ -1335,7 +1335,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="btn-4d-icon p-1.5 text-slate-500 rounded-xl cursor-pointer"
+                            className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 rounded-xl cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -1344,7 +1344,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(tpl.id)}
-                          className="btn-4d-icon p-2 text-slate-400 hover:text-red-600 rounded-xl cursor-pointer"
+                          className="btn-4d-icon p-2 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 rounded-xl cursor-pointer"
                           title="Delete template from Meta WABA & Workspace"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1361,19 +1361,19 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
 
       {/* Quick Test Send Modal */}
       {testSendTemplate && (
-        <div className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/25 dark:bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
           <div className="modal-3d rounded-2xl animate-modal-pop w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E6EDF6] flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Quick Test Send Template</h3>
-                <p className="text-[11px] font-mono text-sky-700 mt-0.5">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Quick Test Send Template</h3>
+                <p className="text-[11px] font-mono text-sky-700 dark:text-sky-300 mt-0.5">
                   {testSendTemplate.name} ({testSendTemplate.language})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setTestSendTemplate(null)}
-                className="btn-4d-icon p-1.5 text-slate-500 rounded-lg cursor-pointer"
+                className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1381,7 +1381,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
 
             <form onSubmit={(e) => void handleSendTestNow(e)} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Recipient WhatsApp Number
                 </label>
                 <input
@@ -1397,7 +1397,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
               {testSendTemplate.headerFormat &&
                 ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(testSendTemplate.headerFormat) && (
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Header {testSendTemplate.headerFormat} URL (optional)
                     </label>
                     <input
@@ -1412,12 +1412,12 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
 
               {testVars.length > 0 && (
                 <div className="space-y-2 well-3d p-3.5 rounded-xl">
-                  <p className="text-[11px] font-semibold text-slate-700">Template Variables</p>
+                  <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Template Variables</p>
                   {(() => {
                     const labels = getTemplateVariableLabels(testSendTemplate);
                     return testVars.map((val, idx) => (
                       <div key={idx} className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-slate-500 min-w-12 shrink-0">
+                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400 min-w-12 shrink-0">
                           {`{{${labels[idx] || idx + 1}}}`}
                         </span>
                         <input
@@ -1441,7 +1441,7 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 (b) => b.type === 'COPY_CODE' || (b.type === 'URL' && (b.url || '').includes('{{'))
               ) && (
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Button Coupon / Dynamic URL Parameter (optional)
                   </label>
                   <input
@@ -1454,21 +1454,21 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
                 </div>
               )}
 
-              <div className="p-3.5 bg-gradient-to-b from-[#EFF8FF] to-[#E1F2FE] border border-sky-200 rounded-2xl text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+              <div className="p-3.5 bg-gradient-to-b from-[#EFF8FF] dark:from-sky-950/60 to-[#E1F2FE] dark:to-indigo-950/60 border border-sky-200 dark:border-sky-500/35 rounded-2xl text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                 {renderTemplateBody(testSendTemplate.bodyText, testVars)}
               </div>
 
               {testSendError && (
-                <div className="px-3 py-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 leading-relaxed">
+                <div className="px-3 py-2.5 bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-500/40 rounded-xl text-xs text-red-800 dark:text-rose-200 leading-relaxed">
                   {testSendError}
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E6EDF6]">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E6EDF6] dark:border-slate-800/80">
                 <button
                   type="button"
                   onClick={() => setTestSendTemplate(null)}
-                  className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer"
+                  className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 rounded-xl cursor-pointer"
                 >
                   Cancel
                 </button>

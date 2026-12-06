@@ -230,10 +230,10 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
           onSubmit={(e) => void handleCreateCampaign(e)}
           className="lg:col-span-7 card-3d rounded-2xl p-6 space-y-5"
         >
-          <div className="flex items-center justify-between border-b border-[#E6EDF6] pb-4 gap-3">
+          <div className="flex items-center justify-between border-b border-[#E6EDF6] dark:border-slate-800/80 pb-4 gap-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Create Broadcast Campaign</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Create Broadcast Campaign</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Rate-limited direct Meta Cloud API template dispatch queue.
               </p>
             </div>
@@ -241,7 +241,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
               type="button"
               onClick={() => void handleSync()}
               disabled={syncing}
-              className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap"
+              className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
               {syncing ? 'Syncing WABA...' : 'Sync Meta Templates'}
@@ -250,7 +250,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Campaign Name
               </label>
               <input
@@ -264,7 +264,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Approved Meta Template
               </label>
               <select
@@ -283,7 +283,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
 
           {/* Audience Source Selector */}
           <div className="space-y-3">
-            <label className="block text-xs font-semibold text-slate-700">Audience Selection</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Audience Selection</label>
             <div className="segmented-3d-track inline-flex p-1 rounded-xl gap-1">
               <button
                 type="button"
@@ -325,23 +325,23 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
                     </option>
                   ))}
                 </select>
-                <span className="text-xs font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
                   {tagMatchedContacts.length} recipients ready
                 </span>
               </div>
             ) : (
-              <div className="well-3d p-4 border-dashed border-sky-300 rounded-xl flex items-center justify-between gap-3">
+              <div className="well-3d p-4 border-dashed border-sky-300 dark:border-sky-500/45 rounded-xl flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-slate-800">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                     Upload CSV (<span className="font-mono">phone,name,variable2</span>)
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     {csvRecipients.length > 0
                       ? `${csvRecipients.length} valid phone rows parsed`
                       : 'Example row: +919820144210,Ananya,QT-2026'}
                   </p>
                 </div>
-                <label className="btn-4d-white px-3.5 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer whitespace-nowrap">
+                <label className="btn-4d-white px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer whitespace-nowrap">
                   Choose CSV
                   <input
                     type="file"
@@ -355,18 +355,18 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
           </div>
 
           {/* Dynamic Variable Mapping */}
-          <div className="pt-3 border-t border-[#E6EDF6]">
+          <div className="pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
             {varCount === 0 ? (
-              <p className="text-xs text-slate-500">
-                Selected template <span className="font-mono text-slate-800">{selectedTemplate?.name}</span>{' '}
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Selected template <span className="font-mono text-slate-800 dark:text-slate-200">{selectedTemplate?.name}</span>{' '}
                 has no dynamic variables—ready for direct Meta dispatch.
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {Array.from({ length: varCount }, (_, idx) => (
                   <div key={idx}>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Variable <span className="font-mono text-sky-700">{`{{${idx + 1}}}`}</span>{' '}
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                      Variable <span className="font-mono text-sky-700 dark:text-sky-300">{`{{${idx + 1}}}`}</span>{' '}
                       {idx === 0 ? 'Mapping' : 'Value'}
                     </label>
                     {idx === 0 ? (
@@ -417,16 +417,16 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
           </div>
 
           {/* Schedule & Launch */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[#E6EDF6]">
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[#E6EDF6] dark:border-slate-800/80">
             <div className="flex items-center gap-3">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={scheduleEnabled}
                   onChange={(e) => setScheduleEnabled(e.target.checked)}
                   className="accent-sky-600"
                 />
-                <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                <Calendar className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                 Schedule for later
               </label>
               {scheduleEnabled && (
@@ -466,8 +466,8 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
         {/* Live WhatsApp Template Preview & WABA Library */}
         <div className="lg:col-span-5 card-3d rounded-2xl p-6 flex flex-col justify-between gap-5">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 mb-1">WhatsApp Template Preview</h3>
-            <p className="text-xs text-slate-500 mb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">WhatsApp Template Preview</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               {varCount > 0
                 ? `Live rendering with ${varCount} dynamic placeholder${varCount > 1 ? 's' : ''}.`
                 : 'Live preview of your selected Meta template.'}
@@ -477,29 +477,29 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
               <div className="p-4 well-3d rounded-2xl">
                 <div className="card-3d rounded-xl p-4 space-y-2 max-w-sm">
                   {selectedTemplate.headerText && (
-                    <p className="text-xs font-bold text-slate-900">
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {selectedTemplate.headerText}
                     </p>
                   )}
-                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
                     {renderedPreview}
                   </p>
                   {selectedTemplate.footerText && (
-                    <p className="text-[11px] text-slate-400 pt-1">{selectedTemplate.footerText}</p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 pt-1">{selectedTemplate.footerText}</p>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-3 font-mono">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-3 font-mono">
                   {selectedTemplate.name} · {selectedTemplate.language} · {selectedTemplate.status}
                 </p>
               </div>
             ) : (
-              <p className="text-xs text-slate-400">Sync WABA templates to preview.</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">Sync WABA templates to preview.</p>
             )}
           </div>
 
-          <div className="pt-4 border-t border-[#E6EDF6] space-y-2.5">
+          <div className="pt-4 border-t border-[#E6EDF6] dark:border-slate-800/80 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-700">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Synced WABA Templates ({filteredTemplatesList.length}/{templates.length})
               </p>
               <select
@@ -519,7 +519,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
             </div>
 
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={templateSearch}
@@ -531,7 +531,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
 
             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5 pt-0.5">
               {filteredTemplatesList.length === 0 ? (
-                <p className="py-4 text-center text-xs text-slate-400">
+                <p className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
                   No templates match your filter.
                 </p>
               ) : (
@@ -556,32 +556,32 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
                         isSelected
                           ? 'nav-tab-3d-active'
                           : isApproved
-                          ? 'bg-white border border-[#E6EDF6] hover:border-sky-300 hover:bg-[#FAFDFE] cursor-pointer'
-                          : 'bg-[#FAFBFD] border border-transparent opacity-60 cursor-not-allowed'
+                          ? 'bg-white dark:bg-[#11192A] border border-[#E6EDF6] dark:border-slate-800/80 hover:border-sky-300 dark:hover:border-sky-500/50 hover:bg-[#FAFDFE] dark:hover:bg-slate-800/60 cursor-pointer'
+                          : 'bg-[#FAFBFD] dark:bg-[#0B1222] border border-transparent opacity-60 cursor-not-allowed'
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="font-mono font-semibold text-slate-900 truncate">
+                        <p className="font-mono font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {tpl.name}
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           {tpl.category} · {tpl.language}
                           {!isApproved ? ' · Meta approval required' : ''}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {isSelected && (
-                          <span className="text-[10px] font-bold text-sky-700">
+                          <span className="text-[10px] font-bold text-sky-700 dark:text-sky-300">
                             Selected ·
                           </span>
                         )}
                         <span
                           className={`text-[11px] font-semibold ${
                             tpl.status === 'APPROVED'
-                              ? 'text-emerald-700'
+                              ? 'text-emerald-700 dark:text-emerald-300'
                               : tpl.status === 'REJECTED'
-                              ? 'text-red-600'
-                              : 'text-amber-700'
+                              ? 'text-red-600 dark:text-rose-400'
+                              : 'text-amber-700 dark:text-amber-400'
                           }`}
                         >
                           {tpl.status}
@@ -598,10 +598,10 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
 
       {/* Campaign Delivery Analytics Ledger */}
       <div className="card-3d rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E6EDF6] bg-gradient-to-b from-white to-[#FAFBFD] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 bg-gradient-to-b from-white dark:from-[#162036] to-[#FAFBFD] dark:to-[#11192A] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Broadcast Campaign Analytics</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Broadcast Campaign Analytics</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Live delivery tracking and scheduled campaign controls.
             </p>
           </div>
@@ -622,7 +622,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
                 </button>
               ))}
             </div>
-            <span className="text-xs text-slate-500 font-mono tabular-nums">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
               {filteredCampaigns.length} campaigns
             </span>
           </div>
@@ -631,7 +631,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E6EDF6] bg-[#FAFBFD] text-[11px] font-semibold text-slate-500">
+              <tr className="border-b border-[#E6EDF6] dark:border-slate-800/80 bg-[#FAFBFD] dark:bg-[#0B1222] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-6">Campaign</th>
                 <th className="py-3 px-4">Template</th>
                 <th className="py-3 px-4">Audience</th>
@@ -642,20 +642,20 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
                 <th className="py-3 px-6 text-right">Status &amp; Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF3F9] text-xs bg-white">
+            <tbody className="divide-y divide-[#EEF3F9] dark:divide-slate-800/80 text-xs bg-white dark:bg-[#11192A]">
               {filteredCampaigns.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-500">
+                  <td colSpan={8} className="py-10 text-center text-slate-500 dark:text-slate-400">
                     No broadcast campaigns match this status filter.
                   </td>
                 </tr>
               ) : (
                 filteredCampaigns.map((camp) => (
-                  <tr key={camp.id} className="hover:bg-[#F7FAFE] transition-colors">
+                  <tr key={camp.id} className="hover:bg-[#F7FAFE] dark:hover:bg-slate-800/60 transition-colors">
                     <td className="py-3 px-6">
-                      <p className="font-semibold text-slate-900">{camp.name}</p>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">{camp.name}</p>
                       {camp.scheduledAt && (
-                        <p className="text-[11px] font-mono tabular-nums text-slate-400 mt-0.5">
+                        <p className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500 mt-0.5">
                           Scheduled:{' '}
                           {new Date(camp.scheduledAt).toLocaleString([], {
                             month: 'short',
@@ -666,20 +666,20 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
                         </p>
                       )}
                     </td>
-                    <td className="py-3 px-4 font-mono text-slate-600">{camp.templateName}</td>
-                    <td className="py-3 px-4 text-slate-600">
+                    <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">{camp.templateName}</td>
+                    <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
                       {camp.targetSummary || `${camp.recipientCount} contacts`}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
                       {camp.sentCount}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-emerald-700">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
                       {camp.deliveredCount}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-sky-700">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-sky-700 dark:text-sky-300">
                       {camp.readCount}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-red-600">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-red-600 dark:text-rose-400">
                       {camp.failedCount}
                     </td>
                     <td className="py-3 px-6 text-right whitespace-nowrap">
@@ -687,12 +687,12 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
                         <span
                           className={`font-medium capitalize ${
                             camp.status === 'completed'
-                              ? 'text-emerald-700'
+                              ? 'text-emerald-700 dark:text-emerald-300'
                               : camp.status === 'failed'
-                              ? 'text-red-600'
+                              ? 'text-red-600 dark:text-rose-400'
                               : camp.status === 'running'
-                              ? 'text-sky-700'
-                              : 'text-amber-700'
+                              ? 'text-sky-700 dark:text-sky-300'
+                              : 'text-amber-700 dark:text-amber-400'
                           }`}
                         >
                           {camp.status}
@@ -702,7 +702,7 @@ export const CampaignsManager: React.FC<CampaignsManagerProps> = ({
                             type="button"
                             disabled={runningCampId === camp.id}
                             onClick={() => void handleRunNow(camp)}
-                            className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer disabled:opacity-50"
+                            className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer disabled:opacity-50"
                           >
                             <Play className="w-3 h-3" />
                             {runningCampId === camp.id ? 'Starting...' : 'Run Now'}

@@ -322,14 +322,14 @@ export function WebhookHubManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+          <div className="segmented-3d-track flex items-center gap-1 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => setHubViewMode('chats')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
                 hubViewMode === 'chats'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'segmented-3d-tab-active text-emerald-700 dark:text-emerald-300'
+                  : 'segmented-3d-tab'
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5" />
@@ -338,10 +338,10 @@ export function WebhookHubManager({
             <button
               type="button"
               onClick={() => setHubViewMode('manage')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
                 hubViewMode === 'manage'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'segmented-3d-tab-active text-emerald-700 dark:text-emerald-300'
+                  : 'segmented-3d-tab'
               }`}
             >
               <Webhook className="w-3.5 h-3.5" />
@@ -352,7 +352,7 @@ export function WebhookHubManager({
           <button
             type="button"
             onClick={handleOpenAddModal}
-            className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-4d-emerald flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Connect New App
@@ -379,10 +379,10 @@ export function WebhookHubManager({
       ) : (
         <div className="space-y-8">
       {/* Meta Webhook Setup Box */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-3">
+      <div className="card-3d rounded-2xl p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-lg">
+            <div className="p-2 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-lg border border-emerald-200/80 dark:border-emerald-700/50">
               <ArrowRightLeft className="w-5 h-5" />
             </div>
             <div>
@@ -394,13 +394,13 @@ export function WebhookHubManager({
           </div>
           <button
             onClick={handleCopyEndpoint}
-            className="flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm rounded-lg transition cursor-pointer"
+            className="btn-4d-white flex items-center gap-2 px-3.5 py-2 font-semibold text-xs rounded-xl cursor-pointer"
           >
             {copiedUrl ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
             {copiedUrl ? 'Copied URL' : 'Copy Webhook URL'}
           </button>
         </div>
-        <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 font-mono text-sm text-slate-800 dark:text-slate-200 overflow-x-auto">
+        <div className="well-3d flex items-center gap-3 p-3 rounded-xl font-mono text-sm text-slate-800 dark:text-slate-200 overflow-x-auto">
           <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">GET / POST</span>
           <span className="select-all flex-1">{webhookEndpointUrl}</span>
         </div>
@@ -424,15 +424,15 @@ export function WebhookHubManager({
         {loading ? (
           <div className="text-center py-12 text-slate-400">Loading connected apps...</div>
         ) : apps.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-12 text-center">
+          <div className="card-3d rounded-2xl p-12 text-center">
             <Webhook className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-            <h3 className="text-base font-medium text-slate-700 dark:text-slate-300">No connected apps yet</h3>
+            <h3 className="text-base font-medium text-slate-700 dark:text-slate-200">No connected apps yet</h3>
             <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
               Connect an external public HTTPS endpoint to forward WhatsApp webhooks automatically.
             </p>
             <button
               onClick={handleOpenAddModal}
-              className="px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-700 transition cursor-pointer"
+              className="btn-4d-emerald px-4 py-2 text-sm font-semibold rounded-xl cursor-pointer"
             >
               Add Connected App
             </button>
@@ -442,17 +442,17 @@ export function WebhookHubManager({
             {apps.map((app) => (
               <div
                 key={app.id}
-                className={`bg-white dark:bg-slate-900 border rounded-2xl p-6 shadow-sm flex flex-col justify-between transition-all ${
+                className={`card-3d-lift rounded-2xl p-6 flex flex-col justify-between ${
                   app.active
-                    ? 'border-emerald-500/40 dark:border-emerald-500/30 ring-1 ring-emerald-500/10'
-                    : 'border-slate-200 dark:border-slate-800 opacity-75'
+                    ? 'ring-1 ring-emerald-500/25'
+                    : 'opacity-75'
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="min-w-0">
                       <h3 className="font-semibold text-slate-900 dark:text-white text-base truncate">{app.name}</h3>
-                      <span className="inline-block mt-1 px-2 py-0.5 text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-md uppercase tracking-wider">
+                      <span className="inline-block mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Filter: {app.eventFilter}
                       </span>
                     </div>
@@ -467,11 +467,53 @@ export function WebhookHubManager({
                     </label>
                   </div>
 
-                  <div className="mb-4 p-2.5 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono break-all line-clamp-2">
+                  <div className="well-3d mb-3 p-2.5 rounded-xl">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-0.5">
+                      Inbound Forward Target
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-mono break-all line-clamp-2">
                       {app.webhookUrl}
                     </p>
                   </div>
+
+                  {(() => {
+                    const appSlug = app.name
+                      .trim()
+                      .toLowerCase()
+                      .replace(/[^a-z0-9_-]+/g, '-');
+                    const proxyBase = `${window.location.origin}/api/hub/proxy/${appSlug}`;
+                    return (
+                      <div className="well-3d mb-4 p-2.5 rounded-xl space-y-1.5 border border-emerald-500/20">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                            Full Template Capture Proxy
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard
+                                .writeText(proxyBase)
+                                .then(() =>
+                                  showToast(`Copied ${app.name} Proxy Base URL to clipboard.`, 'success')
+                                )
+                                .catch(() => showToast('Unable to copy URL', 'error'));
+                            }}
+                            className="btn-4d-white inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 rounded-md cursor-pointer"
+                            title="Copy drop-in Meta Graph API proxy base URL"
+                          >
+                            <Copy className="w-2.5 h-2.5" />
+                            Copy
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-slate-700 dark:text-slate-200 font-mono break-all">
+                          {proxyBase}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                          Replace <span className="font-mono">https://graph.facebook.com</span> with this base URL in {app.name} to capture full template text &amp; variables in Inbox.
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
                     <span>Last Status:</span>
@@ -494,27 +536,27 @@ export function WebhookHubManager({
                     </span>
                   </div>
                   {(app.totalDispatched || 0) > 0 && (
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 mb-3">
+                    <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400 mb-3">
                       <span>Sent: {app.totalDispatched}</span>
                       <span>Failed: {app.totalFailed || 0}</span>
                     </div>
                   )}
                   {app.lastError && app.lastStatus === 'failed' && (
-                    <p className="text-[11px] text-rose-500 break-words leading-snug mb-3" title={app.lastError}>
+                    <p className="text-[11px] text-rose-500 dark:text-rose-400 break-words leading-snug mb-3" title={app.lastError}>
                       {app.lastError}
                     </p>
                   )}
                 </div>
 
                 <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setSelectedAppChatTab(app.id);
                         setHubViewMode('chats');
                       }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition cursor-pointer whitespace-nowrap"
+                      className="btn-4d-emerald flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       Live Chats
@@ -522,7 +564,7 @@ export function WebhookHubManager({
                     <button
                       onClick={() => void handleTestApp(app.id)}
                       disabled={testingId === app.id}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold rounded-lg transition cursor-pointer disabled:opacity-60"
+                      className="btn-4d-white flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-60"
                     >
                       {testingId === app.id ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -533,7 +575,7 @@ export function WebhookHubManager({
                     </button>
                     <button
                       onClick={() => handleOpenEditModal(app)}
-                      className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-lg transition cursor-pointer"
+                      className="btn-4d-icon p-1.5 rounded-lg cursor-pointer"
                       title="Edit App Settings"
                     >
                       <Settings2 className="w-4 h-4" />
@@ -544,13 +586,13 @@ export function WebhookHubManager({
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => void handleConfirmDeleteApp(app.id)}
-                        className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg transition cursor-pointer"
+                        className="btn-4d-danger px-2.5 py-1 text-xs font-semibold rounded-lg cursor-pointer"
                       >
                         Remove
                       </button>
                       <button
                         onClick={() => setConfirmDeleteId(null)}
-                        className="px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium rounded-lg transition cursor-pointer"
+                        className="btn-4d-white px-2 py-1 text-xs font-medium rounded-lg cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -558,7 +600,7 @@ export function WebhookHubManager({
                   ) : (
                     <button
                       onClick={() => setConfirmDeleteId(app.id)}
-                      className="p-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-lg transition cursor-pointer"
+                      className="btn-4d-icon p-1.5 text-rose-600 dark:text-rose-400 rounded-lg cursor-pointer"
                       title="Disconnect App"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -583,7 +625,7 @@ export function WebhookHubManager({
               Watch outbound messages &amp; templates from any device/app and see how customers respond in real time.
             </p>
           </div>
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl">
+          <div className="segmented-3d-track flex items-center gap-1 p-1 rounded-xl">
             {(
               [
                 { id: 'all', label: 'All Live' },
@@ -597,8 +639,8 @@ export function WebhookHubManager({
                 onClick={() => setLiveFeedTab(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   liveFeedTab === tab.id
-                    ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'segmented-3d-tab-active text-emerald-700 dark:text-emerald-300'
+                    : 'segmented-3d-tab'
                 }`}
               >
                 {tab.label}
@@ -607,7 +649,7 @@ export function WebhookHubManager({
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div className="card-3d rounded-2xl overflow-hidden">
           {(() => {
             const filteredEvents = liveEvents.filter((evt) => {
               if (liveFeedTab === 'responses') return evt.kind === 'customer_response';
@@ -721,7 +763,7 @@ export function WebhookHubManager({
           </span>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div className="card-3d rounded-2xl overflow-hidden">
           {logs.length === 0 ? (
             <div className="p-12 text-center text-slate-400 text-sm">
               No webhook dispatches recorded yet. Connect an app and click Test or send a WhatsApp message.
@@ -730,7 +772,7 @@ export function WebhookHubManager({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                  <tr className="bg-slate-50 dark:bg-slate-900/80 text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                     <th className="p-4">Status</th>
                     <th className="p-4">App Name</th>
                     <th className="p-4">Event &amp; Customer Response</th>
@@ -741,17 +783,17 @@ export function WebhookHubManager({
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {logs.slice(0, 20).map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
+                    <tr key={log.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
                       <td className="p-4 whitespace-nowrap">
                         {log.ok ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             {log.statusCode}
                           </span>
                         ) : (
                           <span
                             title={log.error || 'Dispatch failed'}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
                           >
                             <XCircle className="w-3.5 h-3.5" />
                             {log.statusCode || 'Err'}
@@ -775,13 +817,13 @@ export function WebhookHubManager({
                           </div>
                         )}
                       </td>
-                      <td className="p-4 font-mono text-xs text-slate-500 max-w-xs truncate" title={log.webhookUrl}>
+                      <td className="p-4 font-mono text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate" title={log.webhookUrl}>
                         {log.webhookUrl}
                       </td>
-                      <td className="p-4 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <td className="p-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {log.durationMs}ms
                       </td>
-                      <td className="p-4 text-xs text-slate-400 whitespace-nowrap">
+                      <td className="p-4 font-mono tabular-nums text-xs text-slate-400 whitespace-nowrap">
                         {new Date(log.timestamp).toLocaleTimeString()}
                       </td>
                     </tr>
@@ -797,15 +839,15 @@ export function WebhookHubManager({
 
       {/* Add / Edit Connected App Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-fadeIn">
+          <div className="modal-3d rounded-2xl max-w-lg w-full p-6 space-y-6 animate-modal-pop">
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold text-slate-900 dark:text-white">
                 {editingApp ? 'Edit Connected App' : 'Connect New App Endpoint'}
               </h3>
               <button
                 onClick={() => setModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="btn-4d-icon w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer"
               >
                 ✕
               </button>
@@ -821,7 +863,7 @@ export function WebhookHubManager({
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
                   placeholder="e.g., Sales CRM, AI Bot Service, ERP"
-                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="input-3d w-full px-4 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm"
                   required
                 />
               </div>
@@ -835,7 +877,7 @@ export function WebhookHubManager({
                   value={webhookUrl}
                   onChange={(e) => setWebhookUrl(e.target.value)}
                   placeholder="https://your-app-domain.com/api/incoming-webhook"
-                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="input-3d w-full px-4 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm"
                   required
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
@@ -852,7 +894,7 @@ export function WebhookHubManager({
                   value={secretToken}
                   onChange={(e) => setSecretToken(e.target.value)}
                   placeholder="Leave blank to use your Meta App Secret automatically"
-                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="input-3d w-full px-4 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm font-mono"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
                   Used to sign <code className="text-emerald-500">X-Hub-Signature-256</code>. For another WhatsApp CRM, paste its Meta App Secret or leave blank to forward Meta&apos;s signature automatically.
@@ -866,7 +908,7 @@ export function WebhookHubManager({
                 <select
                   value={eventFilter}
                   onChange={(e) => setEventFilter(e.target.value as HubEventFilter)}
-                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="input-3d w-full px-4 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm"
                 >
                   <option value="all">All Webhook Events</option>
                   <option value="messages">Incoming Messages Only</option>
@@ -880,13 +922,13 @@ export function WebhookHubManager({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-sm font-medium transition cursor-pointer"
+                  className="btn-4d-white px-4 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-lg transition cursor-pointer"
+                  className="btn-4d-emerald px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
                 >
                   {editingApp ? 'Save Changes' : 'Connect App'}
                 </button>

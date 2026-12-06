@@ -170,7 +170,7 @@ const RemoteParticipantTile: React.FC<RemoteParticipantTileProps> = ({ participa
             {participant.name.slice(0, 2).toUpperCase()}
           </div>
           <p className="text-xs font-semibold text-white">{participant.name}</p>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-slate-400 dark:text-slate-500">
             {participant.isVideoMuted ? 'Camera off' : 'Connecting video...'}
           </span>
         </div>
@@ -1352,7 +1352,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                   {activeMeeting.code}
                 </button>
               </div>
-              <p className="text-[11px] text-slate-400 font-mono flex items-center gap-2 mt-0.5 flex-wrap">
+              <p className="text-[11px] text-slate-400 dark:text-slate-500 font-mono flex items-center gap-2 mt-0.5 flex-wrap">
                 <span>Host: {activeMeeting.hostName}</span>
                 <span>·</span>
                 {roomJoined && wsConnected ? (
@@ -1561,7 +1561,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                     <p className="text-sm font-semibold text-white">
                       {roomJoined ? 'Waiting for team members to join' : 'Connecting to meeting room...'}
                     </p>
-                    <p className="text-xs text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-400 dark:text-slate-500 leading-relaxed">
                       {roomJoined ? (
                         <>
                           Only you are currently in this room. Any logged-in Admin or Employee can
@@ -1607,7 +1607,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
 
             <div className="flex-1 p-3 overflow-y-auto space-y-2.5">
               {chatMessages.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6">
+                <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-6">
                   No messages yet. Messages sent here appear live for everyone in this room.
                 </p>
               ) : (
@@ -1622,7 +1622,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                           : 'bg-slate-800/80 border border-slate-700/60'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 gap-2">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 gap-2">
                         <span className="font-semibold text-sky-300 truncate">
                           {isMine ? `${m.senderName} (You)` : m.senderName}
                         </span>
@@ -1734,10 +1734,10 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Instant / Schedule Controls */}
-      <div className="card-3d rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-b from-white to-[#FAFBFD]">
+      <div className="card-3d rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-b from-white dark:from-[#162036] to-[#FAFBFD] dark:to-[#11192A]">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Team Meetings &amp; Live Video Rooms</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Team Meetings &amp; Live Video Rooms</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Real-time multi-user WebRTC video conferences, live screen sharing, and synced room chat
             for Admins &amp; Employees.
           </p>
@@ -1747,7 +1747,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
             type="button"
             disabled={loadingRooms}
             onClick={() => void fetchMeetings(false)}
-            className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 rounded-xl cursor-pointer disabled:opacity-50"
+            className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingRooms ? 'animate-spin' : ''}`} />
             Refresh
@@ -1755,7 +1755,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
           <button
             type="button"
             onClick={() => setShowScheduleModal(true)}
-            className="btn-4d-white inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer"
+            className="btn-4d-white inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Schedule Room
@@ -1777,8 +1777,8 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
         onSubmit={(e) => void handleJoinByCode(e)}
         className="card-3d rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
       >
-        <div className="flex items-center gap-2.5 text-xs text-slate-600">
-          <KeyRound className="w-4 h-4 text-sky-600 shrink-0" />
+        <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+          <KeyRound className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
           <span>Have a room code from a teammate? Enter it to join immediately:</span>
         </div>
         <div className="flex items-center gap-2">
@@ -1801,16 +1801,16 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
 
       {/* Real Server-Synced Rooms Grid */}
       {loadingRooms ? (
-        <div className="card-3d rounded-2xl p-10 text-center text-xs text-slate-500">
+        <div className="card-3d rounded-2xl p-10 text-center text-xs text-slate-500 dark:text-slate-400">
           Loading live team meeting rooms...
         </div>
       ) : meetings.length === 0 ? (
         <div className="card-3d rounded-2xl p-10 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-100 text-sky-600 flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/45 border border-sky-100 dark:border-sky-500/30 text-sky-600 dark:text-sky-400 flex items-center justify-center mx-auto">
             <Video className="w-6 h-6" />
           </div>
-          <h3 className="text-sm font-bold text-slate-900">No active or scheduled meetings</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">No active or scheduled meetings</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             Click &ldquo;Start Instant Meeting&rdquo; to launch a real live video room right now, or
             schedule a room for your team. Any logged-in teammate will see it appear here instantly.
           </p>
@@ -1827,7 +1827,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
             <button
               type="button"
               onClick={() => setShowScheduleModal(true)}
-              className="btn-4d-white inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-700 rounded-xl cursor-pointer"
+              className="btn-4d-white inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Schedule Room
@@ -1848,26 +1848,26 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
                       {isLive ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/45 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/35 rounded-lg">
                           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                           LIVE · {m.participantsCount} in room
                         </span>
                       ) : (
-                        <span className="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 rounded-lg">
+                        <span className="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 rounded-lg">
                           Scheduled · 0 in room
                         </span>
                       )}
                       <button
                         type="button"
                         onClick={() => void handleCopyCode(m.code)}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono font-semibold bg-sky-50 text-sky-700 border border-sky-100 rounded-lg cursor-pointer hover:bg-sky-100"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono font-semibold bg-sky-50 dark:bg-sky-950/45 text-sky-700 dark:text-sky-300 border border-sky-100 dark:border-sky-500/30 rounded-lg cursor-pointer hover:bg-sky-100 dark:hover:bg-sky-900/55"
                         title="Copy Room Code"
                       >
                         <Copy className="w-3 h-3" />
                         {m.code}
                       </button>
                     </div>
-                    <span className="text-xs font-mono text-slate-500 flex items-center gap-1">
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400 flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
                       {new Date(m.scheduledAt).toLocaleTimeString([], {
                         hour: '2-digit',
@@ -1877,9 +1877,9 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                     </span>
                   </div>
 
-                  <h3 className="text-sm font-bold text-slate-900">{m.title}</h3>
-                  <p className="text-xs text-slate-500">
-                    Host: <strong className="text-slate-700">{m.hostName}</strong>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{m.title}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Host: <strong className="text-slate-700 dark:text-slate-300">{m.hostName}</strong>
                   </p>
 
                   {isLive && m.participants && m.participants.length > 0 && (
@@ -1887,7 +1887,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                       {m.participants.map((p) => (
                         <span
                           key={p.peerId}
-                          className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-800"
+                          className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-500/35 text-[11px] font-medium text-emerald-800 dark:text-emerald-200"
                         >
                           {p.name}
                         </span>
@@ -1896,10 +1896,10 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between pt-4 border-t border-[#E6EDF6] gap-2">
+                <div className="flex items-center justify-between pt-4 border-t border-[#E6EDF6] dark:border-slate-800/80 gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <Users className="w-4 h-4 text-sky-600" />
+                    <span className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      <Users className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                       <span>
                         {isLive
                           ? `${m.participantsCount} active now`
@@ -1913,7 +1913,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleDeleteRoom(m)}
-                        className="btn-4d-icon p-2 text-slate-400 hover:text-red-600 rounded-xl cursor-pointer"
+                        className="btn-4d-icon p-2 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-rose-400 rounded-xl cursor-pointer"
                         title="Delete Meeting Room"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1941,10 +1941,10 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
       {showScheduleModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="w-full max-w-md modal-3d rounded-2xl p-6 space-y-4 animate-modal-pop">
-            <h3 className="text-base font-bold text-slate-900">Schedule Team Video Meeting</h3>
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Schedule Team Video Meeting</h3>
             <form onSubmit={(e) => void handleScheduleMeeting(e)} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Meeting Title
                 </label>
                 <input
@@ -1959,7 +1959,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Scheduled Time (Optional)
                   </label>
                   <input
@@ -1970,7 +1970,7 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Duration
                   </label>
                   <select
@@ -1986,11 +1986,11 @@ export const MeetingsManager: React.FC<MeetingsManagerProps> = ({
                   </select>
                 </div>
               </div>
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E6EDF6]">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E6EDF6] dark:border-slate-800/80">
                 <button
                   type="button"
                   onClick={() => setShowScheduleModal(false)}
-                  className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-700 rounded-xl cursor-pointer"
+                  className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer"
                 >
                   Cancel
                 </button>

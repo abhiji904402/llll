@@ -194,8 +194,8 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       {/* Range Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">Real-Time Omnichannel KPIs</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Real-Time Omnichannel KPIs</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Computed directly from Firestore conversations, messages, calls, and campaigns.
           </p>
         </div>
@@ -226,16 +226,16 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       {/* Live 3D Sculpted KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Active Conversations</p>
-          <p className="text-3xl font-bold font-mono tabular-nums text-slate-900 mt-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Active Conversations</p>
+          <p className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-2">
             {scopedConversations.length}
           </p>
-          <p className="text-xs text-slate-500 mt-1.5">
-            <span className="font-mono tabular-nums text-sky-700 font-semibold">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+            <span className="font-mono tabular-nums text-sky-700 dark:text-sky-300 font-semibold">
               {openChatsCount}
             </span>{' '}
             open ·{' '}
-            <span className="font-mono tabular-nums text-emerald-700 font-semibold">
+            <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-300 font-semibold">
               {resolvedChatsCount}
             </span>{' '}
             resolved
@@ -243,16 +243,16 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
 
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">WhatsApp Messages</p>
-          <p className="text-3xl font-bold font-mono tabular-nums text-slate-900 mt-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">WhatsApp Messages</p>
+          <p className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-2">
             {scopedMessages.filter((m) => m.direction === 'inbound' || m.direction === 'outbound').length}
           </p>
-          <p className="text-xs text-slate-500 mt-1.5">
-            <span className="font-mono tabular-nums text-sky-700 font-semibold">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+            <span className="font-mono tabular-nums text-sky-700 dark:text-sky-300 font-semibold">
               {scopedMessages.filter((m) => m.direction === 'inbound').length}
             </span>{' '}
             inbound ·{' '}
-            <span className="font-mono tabular-nums text-emerald-700 font-semibold">
+            <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-300 font-semibold">
               {outboundMessages.length}
             </span>{' '}
             outbound
@@ -260,24 +260,24 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
 
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Avg First Response Time</p>
-          <p className="text-3xl font-bold font-mono tabular-nums text-emerald-700 mt-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Avg First Response Time</p>
+          <p className="text-3xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 mt-2">
             {avgFrtSec > 0 ? `${avgFrtSec}s` : '—'}
           </p>
-          <p className="text-xs text-slate-500 mt-1.5">Target SLA under 60 seconds</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Target SLA under 60 seconds</p>
         </div>
 
         <div className="card-3d-lift rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">WhatsApp Voice Calls</p>
-          <p className="text-3xl font-bold font-mono tabular-nums text-sky-700 mt-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">WhatsApp Voice Calls</p>
+          <p className="text-3xl font-bold font-mono tabular-nums text-sky-700 dark:text-sky-300 mt-2">
             {scopedCalls.length}
           </p>
-          <p className="text-xs text-slate-500 mt-1.5">
-            <span className="font-mono tabular-nums text-emerald-700 font-semibold">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+            <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-300 font-semibold">
               {answeredCallsCount}
             </span>{' '}
             answered ·{' '}
-            <span className="font-mono tabular-nums text-sky-700 font-semibold">
+            <span className="font-mono tabular-nums text-sky-700 dark:text-sky-300 font-semibold">
               {activeCallsCount}
             </span>{' '}
             active · {apiMessagesCount} API msgs
@@ -289,14 +289,14 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       <div className="card-3d rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               7-Day Omnichannel Communication Volume
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Live daily counts of WhatsApp messages, WebRTC voice calls, and broadcast dispatches.
             </p>
           </div>
-          <div className="flex items-center gap-4 text-xs text-slate-600">
+          <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-sky-600" />
               Messages
@@ -315,31 +315,33 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} barGap={6}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E6EDF6" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="day"
-                tick={{ fontSize: 11, fill: '#64748B' }}
+                tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
                 allowDecimals={false}
-                tick={{ fontSize: 11, fill: '#64748B' }}
+                tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip
+                cursor={{ fill: 'rgba(56, 189, 248, 0.08)' }}
                 contentStyle={{
-                  backgroundColor: '#FFFFFF',
-                  borderColor: '#DCE7F4',
+                  backgroundColor: 'var(--chart-tooltip-bg)',
+                  borderColor: 'var(--chart-tooltip-border)',
+                  color: 'var(--chart-tooltip-text)',
                   borderRadius: '12px',
-                  boxShadow: '0 12px 24px -8px rgba(15,23,42,0.12)',
+                  boxShadow: '0 14px 28px -8px rgba(0,0,0,0.45)',
                   fontSize: '12px',
                 }}
               />
-              <Bar dataKey="messages" name="Messages" fill="#0284C7" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="messages" name="Messages" fill="#0EA5E9" radius={[6, 6, 0, 0]} />
               <Bar dataKey="calls" name="Voice Calls" fill="#10B981" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="broadcasts" name="Broadcasts" fill="#BAE6FD" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="broadcasts" name="Broadcasts" fill="#6366F1" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -349,8 +351,8 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="card-3d-lift rounded-2xl p-6 space-y-4">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">WhatsApp Delivery Funnel</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">WhatsApp Delivery Funnel</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Aggregated Meta Cloud API status ticks across inbox replies and broadcasts.
             </p>
           </div>
@@ -358,9 +360,9 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             {deliveryFunnel.map((item) => (
               <div key={item.label} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-700">{item.label}</span>
-                  <span className="font-mono tabular-nums text-slate-600">
-                    <strong className="text-slate-900">{item.count}</strong> ({item.pct}%)
+                  <span className="font-medium text-slate-700 dark:text-slate-300">{item.label}</span>
+                  <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                    <strong className="text-slate-900 dark:text-slate-100">{item.count}</strong> ({item.pct}%)
                   </span>
                 </div>
                 <div className="h-2.5 well-3d rounded-full overflow-hidden">
@@ -377,12 +379,12 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         <div className="card-3d-lift rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">CRM Lead Stage Pipeline</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">CRM Lead Stage Pipeline</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Distribution of WhatsApp contacts across sales stages.
               </p>
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
+            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
               {contacts.length} contacts
             </span>
           </div>
@@ -390,9 +392,9 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             {leadStageStats.map((item) => (
               <div key={item.stage} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-700">{item.stage}</span>
-                  <span className="font-mono tabular-nums text-slate-600">
-                    <strong className="text-slate-900">{item.count}</strong> ({item.pct}%)
+                  <span className="font-medium text-slate-700 dark:text-slate-300">{item.stage}</span>
+                  <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                    <strong className="text-slate-900 dark:text-slate-100">{item.count}</strong> ({item.pct}%)
                   </span>
                 </div>
                 <div className="h-2.5 well-3d rounded-full overflow-hidden">
@@ -415,20 +417,20 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
 
       {/* Agent Performance Leaderboard */}
       <div className="card-3d rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E6EDF6] flex items-center justify-between bg-gradient-to-b from-white to-[#FAFBFD]">
+        <div className="px-6 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between bg-gradient-to-b from-white dark:from-[#162036] to-[#FAFBFD] dark:to-[#11192A]">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Agent Performance Leaderboard</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Agent Performance Leaderboard</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Live resolution throughput, calls handled, and role assignments.
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-500">{agents.length} team members</span>
+          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{agents.length} team members</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E6EDF6] bg-[#FAFBFD] text-[11px] font-semibold text-slate-500">
+              <tr className="border-b border-[#E6EDF6] dark:border-slate-800/80 bg-[#FAFBFD] dark:bg-[#0B1222] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-6">Agent</th>
                 <th className="py-3 px-4">Role</th>
                 <th className="py-3 px-4">Team</th>
@@ -438,9 +440,9 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                 <th className="py-3 px-6 text-right">Avg FRT</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF3F9] text-xs bg-white">
+            <tbody className="divide-y divide-[#EEF3F9] dark:divide-slate-800/80 text-xs bg-white dark:bg-[#11192A]">
               {leaderboard.map((agent) => (
-                <tr key={agent.uid} className="hover:bg-[#F7FAFE] transition-colors">
+                <tr key={agent.uid} className="hover:bg-[#F7FAFE] dark:hover:bg-slate-800/60 transition-colors">
                   <td className="py-3 px-6">
                     <div className="flex items-center gap-2.5">
                       {agent.avatarUrl ? (
@@ -448,14 +450,14 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                           src={agent.avatarUrl}
                           alt={agent.displayName}
                           referrerPolicy="no-referrer"
-                          className="w-7 h-7 rounded-full object-cover border border-[#E2EBF5]"
+                          className="w-7 h-7 rounded-full object-cover border border-[#E2EBF5] dark:border-slate-800/80"
                         />
                       ) : (
-                        <div className="w-7 h-7 rounded-full bg-sky-50 border border-sky-100 text-sky-700 font-semibold text-[11px] flex items-center justify-center">
+                        <div className="w-7 h-7 rounded-full bg-sky-50 dark:bg-sky-950/45 border border-sky-100 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 font-semibold text-[11px] flex items-center justify-center">
                           {agent.displayName.slice(0, 2).toUpperCase()}
                         </div>
                       )}
-                      <span className="font-semibold text-slate-900">{agent.displayName}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{agent.displayName}</span>
                     </div>
                   </td>
                   <td className="py-3 px-4">
@@ -470,32 +472,32 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                         <option value="agent">Agent</option>
                       </select>
                     ) : (
-                      <span className="capitalize text-slate-600">
+                      <span className="capitalize text-slate-600 dark:text-slate-400">
                         {agent.role.replace('_', ' ')}
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-slate-700">{agent.team}</td>
+                  <td className="py-3 px-4 text-slate-700 dark:text-slate-300">{agent.team}</td>
                   <td className="py-3 px-4">
                     <span
                       className={`font-medium capitalize ${
                         agent.status === 'online'
-                          ? 'text-emerald-700'
+                          ? 'text-emerald-700 dark:text-emerald-300'
                           : agent.status === 'busy'
-                          ? 'text-amber-700'
-                          : 'text-slate-400'
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : 'text-slate-400 dark:text-slate-500'
                       }`}
                     >
                       {agent.status}
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {agent.resolvedCount}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-sky-700">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-sky-700 dark:text-sky-300">
                     {agent.callsHandled}
                   </td>
-                  <td className="py-3 px-6 text-right font-mono tabular-nums text-slate-600">
+                  <td className="py-3 px-6 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
                     {agent.avgFirstResponseSec ? `${agent.avgFirstResponseSec}s` : '—'}
                   </td>
                 </tr>
@@ -508,30 +510,30 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       {/* Tracked Activity Log Feed */}
       {activityLogs.length > 0 && (
         <div className="card-3d rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#E6EDF6] flex items-center justify-between bg-gradient-to-b from-white to-[#FAFBFD]">
+          <div className="px-6 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between bg-gradient-to-b from-white dark:from-[#162036] to-[#FAFBFD] dark:to-[#11192A]">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Recent Tracked Workspace Activity</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Recent Tracked Workspace Activity</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Real-time audit log of logins, chat transfers, calls, greetings, and outbound
                 replies.
               </p>
             </div>
-            <span className="text-xs font-mono text-slate-500">{activityLogs.length} events</span>
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{activityLogs.length} events</span>
           </div>
-          <div className="max-h-72 overflow-y-auto divide-y divide-[#EEF3F9] bg-white">
+          <div className="max-h-72 overflow-y-auto divide-y divide-[#EEF3F9] dark:divide-slate-800/80 bg-white dark:bg-[#11192A]">
             {activityLogs.slice(0, 30).map((log) => (
               <div
                 key={log.id}
-                className="px-6 py-2.5 flex items-center justify-between gap-4 text-xs hover:bg-[#F7FAFE]"
+                className="px-6 py-2.5 flex items-center justify-between gap-4 text-xs hover:bg-[#F7FAFE] dark:hover:bg-slate-800/60"
               >
                 <div className="min-w-0">
-                  <p className="font-medium text-slate-800 truncate">{log.details}</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="font-medium text-slate-800 dark:text-slate-200 truncate">{log.details}</p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
                     {log.actorName} ({log.actorRole.replace('_', ' ')}) ·{' '}
                     {log.type.replace(/_/g, ' ')}
                   </p>
                 </div>
-                <span className="text-[11px] font-mono text-slate-400 shrink-0 whitespace-nowrap">
+                <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 shrink-0 whitespace-nowrap">
                   {new Date(log.timestamp).toLocaleString([], {
                     month: 'short',
                     day: 'numeric',

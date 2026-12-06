@@ -1859,12 +1859,37 @@ export async function updateMessageStatusInWorkspace(
       const parsed = JSON.parse(rawOpaque) as Record<string, unknown>;
       const tpl = String(parsed.template || parsed.templateName || '').trim();
       const text = String(parsed.body || parsed.text || parsed.message || '').trim();
+      const vars = Array.isArray(parsed.vars)
+        ? parsed.vars.map((v) => String(v ?? ''))
+        : Array.isArray(parsed.templateVariables)
+        ? parsed.templateVariables.map((v) => String(v ?? ''))
+        : [];
       opaqueAppName = String(
         parsed.app || parsed.appName || parsed.source || parsed.senderName || ''
       ).trim();
-      if (tpl && text) customLabel = `Template (${tpl}): ${text}`;
-      else if (tpl) customLabel = `Template sent: ${tpl}`;
-      else if (text) customLabel = text;
+      if (text) {
+        customLabel = tpl ? `[Template: ${tpl}]\n${text}` : text;
+      } else if (tpl) {
+        const matchedTpl = Object.values(sharedWorkspace.templates).find(
+          (t) => t?.name?.toLowerCase() === tpl.toLowerCase()
+        );
+        if (matchedTpl?.bodyText) {
+          let seqIdx = 0;
+          const rendered = matchedTpl.bodyText.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (m, tok: string) => {
+            const clean = tok.trim();
+            if (/^\d+$/.test(clean)) {
+              const i = Number.parseInt(clean, 10) - 1;
+              return vars[i] !== undefined && vars[i] !== '' ? vars[i] : m;
+            }
+            const nextV = vars[seqIdx++];
+            return nextV !== undefined && nextV !== '' ? nextV : m;
+          });
+          const parts = [matchedTpl.headerText, rendered, matchedTpl.footerText].filter(Boolean);
+          customLabel = `[Template: ${matchedTpl.name}]\n${parts.join('\n\n')}`;
+        } else {
+          customLabel = `Template sent: ${tpl}${vars.length > 0 ? ` (${vars.join(', ')})` : ''}`;
+        }
+      }
     } catch {
       customLabel = rawOpaque.slice(0, 200);
     }
@@ -1916,6 +1941,44 @@ export async function updateMessageStatusInWorkspace(
     message: saved.message,
     conversation: saved.conversation,
   };
+}
+
+export function listWorkspaceTemplates(): MessageTemplate[] {
+  return Object.values(sharedWorkspace.templates).filter((t) => Boolean(t?.name));
+}
+
+export async function updateMessageTemplateTextInWorkspace(params: {
+  messageId: string;
+  body: string;
+  type?: Message['type'];
+  mediaUrl?: string;
+  mediaName?: string;
+  interactiveData?: Message['interactiveData'];
+}): Promise<{ message: Message; conversation?: Conversation } | null> {
+  await ensureWorkspaceHydrated();
+  const target =
+    sharedWorkspace.messages[params.messageId] ||
+    Object.values(sharedWorkspace.messages).find(
+      (m) => m.id === params.messageId || m.waMessageId === params.messageId
+    );
+  if (!target) return null;
+
+  target.body = params.body.slice(0, 4000);
+  if (params.type) target.type = params.type;
+  if (params.mediaUrl) target.mediaUrl = params.mediaUrl;
+  if (params.mediaName) target.mediaName = params.mediaName;
+  if (params.interactiveData) target.interactiveData = params.interactiveData;
+  if (target.senderId === 'external_device') {
+    target.senderId = 'external_app';
+  }
+
+  const conv = sharedWorkspace.conversations[target.conversationId];
+  if (conv && Math.abs((conv.lastMessageAt || 0) - (target.timestamp || 0)) < 5000) {
+    conv.lastMessagePreview = target.body.slice(0, 480);
+  }
+
+  scheduleWorkspaceSave(true);
+  return { message: target, conversation: conv };
 }
 
 export async function getAssignedAgentForPhone(

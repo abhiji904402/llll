@@ -32,6 +32,9 @@ import {
   ArrowLeft,
   Info,
   RefreshCw,
+  Pin,
+  PinOff,
+  ChevronLeft,
 } from 'lucide-react';
 import {
   AttachmentModal,
@@ -43,6 +46,7 @@ import {
   MediaPreviewModal,
   type MediaPreviewPayload,
 } from './ChatMediaAttachment';
+import { apiFetch } from '../lib/api';
 import type {
   AgentProfile,
   Contact,
@@ -182,6 +186,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
   const [sending, setSending] = useState(false);
   const [refreshingInbox, setRefreshingInbox] = useState(false);
   const [retryingMsgId, setRetryingMsgId] = useState<string | null>(null);
+  const [attachingTplMsgId, setAttachingTplMsgId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [transferTargetUid, setTransferTargetUid] = useState('');
@@ -189,6 +194,16 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
   const [transferring, setTransferring] = useState(false);
   const [deletingConv, setDeletingConv] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'chat' | 'info'>('list');
+  const [crmPinned, setCrmPinned] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('voxcloud_crm_panel_pinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [crmRevealed, setCrmRevealed] = useState(false);
+  const [crmFocused, setCrmFocused] = useState(false);
+  const crmHideTimerRef = useRef<number | null>(null);
   const [nowMs, setNowMs] = useState(Date.now());
 
   // Modals
@@ -214,6 +229,52 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
     const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('voxcloud_crm_panel_pinned', String(crmPinned));
+    } catch {
+      // Ignore storage failures
+    }
+    if (crmPinned) {
+      if (crmHideTimerRef.current !== null) {
+        window.clearTimeout(crmHideTimerRef.current);
+        crmHideTimerRef.current = null;
+      }
+      setCrmRevealed(false);
+    }
+  }, [crmPinned]);
+
+  useEffect(() => {
+    return () => {
+      if (crmHideTimerRef.current !== null) {
+        window.clearTimeout(crmHideTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCrmEnter = (): void => {
+    if (crmHideTimerRef.current !== null) {
+      window.clearTimeout(crmHideTimerRef.current);
+      crmHideTimerRef.current = null;
+    }
+    if (!crmPinned) {
+      setCrmRevealed(true);
+    }
+  };
+
+  const handleCrmLeave = (): void => {
+    if (crmPinned) return;
+    if (crmHideTimerRef.current !== null) {
+      window.clearTimeout(crmHideTimerRef.current);
+    }
+    crmHideTimerRef.current = window.setTimeout(() => {
+      setCrmRevealed(false);
+      crmHideTimerRef.current = null;
+    }, 200);
+  };
+
+  const isCrmFloatingVisible = !crmPinned && (crmRevealed || crmFocused);
 
   const filteredConversations = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -439,19 +500,46 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
     }
   };
 
+  const handleAttachTemplateToPlaceholder = async (
+    msg: Message,
+    templateName: string
+  ): Promise<void> => {
+    if (!templateName || attachingTplMsgId) return;
+    const matched = templates.find((t) => t.name === templateName);
+    setAttachingTplMsgId(msg.id);
+    try {
+      await apiFetch(`/api/workspace/messages/${encodeURIComponent(msg.id)}/template`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          templateName,
+          languageCode: matched?.language,
+        }),
+      });
+      await onRefreshInbox?.();
+      onToast(`Full template "${templateName}" attached to message.`, 'success');
+    } catch (err) {
+      onToast(
+        err instanceof Error ? err.message : 'Unable to attach template text.',
+        'error'
+      );
+    } finally {
+      setAttachingTplMsgId(null);
+    }
+  };
+
   return (
     <>
-      <div className="h-full flex flex-col lg:grid lg:grid-cols-12 card-3d rounded-2xl overflow-hidden">
+      <div className="relative h-full flex flex-col lg:grid lg:grid-cols-12 card-3d rounded-2xl overflow-hidden">
         {/* LEFT PANE: Conversation Queue & New Chat */}
         <aside
           className={`${
             mobilePane === 'list' ? 'flex' : 'hidden lg:flex'
-          } flex-1 lg:flex-none lg:col-span-3 lg:border-r border-[#E2EBF6] flex-col min-h-0 bg-[#F7FAFE]`}
+          } flex-1 lg:flex-none lg:col-span-3 lg:border-r border-[#E2EBF6] dark:border-slate-800/80 flex-col min-h-0 bg-[#F7FAFE] dark:bg-[#0B1222]`}
         >
-          <div className="p-3 sm:p-3.5 border-b border-[#E2EBF6] bg-gradient-to-b from-white to-[#F9FBFF] space-y-2.5">
+          <div className="p-3 sm:p-3.5 border-b border-[#E2EBF6] dark:border-slate-800/80 bg-gradient-to-b from-white to-[#F9FBFF] dark:from-[#121C30] dark:to-[#0E1626] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <span className="text-xs font-bold text-slate-800 block">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">
                   All Chats ({filteredConversations.length})
                 </span>
               </div>
@@ -469,7 +557,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       setRefreshingInbox(false);
                     }
                   }}
-                  className="btn-4d-white p-2 text-slate-600 rounded-xl cursor-pointer disabled:opacity-60"
+                  className="btn-4d-white p-2 text-slate-600 dark:text-slate-300 rounded-xl cursor-pointer disabled:opacity-60"
                   title="Refresh & Sync All Chats"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshingInbox ? 'animate-spin' : ''}`} />
@@ -533,8 +621,8 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
           <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
             {filteredConversations.length === 0 ? (
               <div className="p-6 text-center space-y-2.5">
-                <p className="text-xs font-medium text-slate-700">No conversations match</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs font-medium text-slate-700 dark:text-slate-200">No conversations match</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {isAdmin
                     ? 'Start a new WhatsApp chat or adjust your queue filter.'
                     : 'No chats assigned to you match this filter yet.'}
@@ -543,7 +631,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowNewChatModal(true)}
-                    className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer"
+                    className="btn-4d-white inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer"
                   >
                     <MessageSquarePlus className="w-3.5 h-3.5" />
                     Start New Chat
@@ -571,8 +659,8 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     }}
                     className={`w-full text-left px-3 py-3 rounded-xl cursor-pointer transition-all ${
                       isSelected
-                        ? 'bg-emerald-50/90 border border-emerald-200/90 shadow-xs'
-                        : 'card-3d hover:border-sky-200 hover:-translate-y-0.5'
+                        ? 'bg-emerald-50/90 dark:bg-emerald-950/60 border border-emerald-200/90 dark:border-emerald-500/45 shadow-xs dark:shadow-[inset_0_1px_0_rgba(52,211,153,0.22),0_3px_0_#022c22,0_8px_16px_-6px_rgba(0,0,0,0.6)]'
+                        : 'card-3d hover:border-sky-200 dark:hover:border-sky-500/40 hover:-translate-y-0.5'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 mb-1">
@@ -582,7 +670,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                             src={contact.avatarUrl}
                             alt={conv.contactName}
                             referrerPolicy="no-referrer"
-                            className="w-9 h-9 rounded-full object-cover border border-[#E2EBF5] shrink-0"
+                            className="w-9 h-9 rounded-full object-cover border border-[#E2EBF5] dark:border-slate-700 shrink-0"
                           />
                         ) : (
                           <div
@@ -594,16 +682,16 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 truncate">
+                          <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                             {conv.contactName}
                           </p>
-                          <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                          <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                             {conv.contactPhone}
                           </p>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-[10px] font-mono tabular-nums text-slate-400">
+                        <p className="text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
                           {formatTime(conv.lastMessageAt)}
                         </p>
                         {conv.unreadCount > 0 && (
@@ -614,11 +702,11 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-600 truncate mt-1.5">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-1.5">
                       {conv.lastMessagePreview}
                     </p>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 gap-2">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mt-2 gap-2">
                       <span className="truncate">
                         {conv.assignedAgentName ? conv.assignedAgentName : 'Unassigned'} ·{' '}
                         {conv.assignedTeam}
@@ -626,10 +714,10 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       <span
                         className={`font-mono tabular-nums shrink-0 ${
                           win.expired
-                            ? 'text-amber-700'
+                            ? 'text-amber-700 dark:text-amber-400'
                             : win.urgent
-                            ? 'text-amber-600'
-                            : 'text-emerald-700'
+                            ? 'text-amber-600 dark:text-amber-300'
+                            : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
                         {win.compactLabel}
@@ -646,41 +734,43 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
         <section
           className={`${
             mobilePane === 'chat' ? 'flex' : 'hidden lg:flex'
-          } flex-1 lg:flex-none lg:col-span-6 flex-col min-h-0 bg-[#F4F8FC]`}
+          } flex-1 lg:flex-none ${
+            crmPinned ? 'lg:col-span-6' : 'lg:col-span-9'
+          } flex-col min-h-0 bg-[#F4F8FC] dark:bg-[#080D18] transition-all duration-200`}
         >
           {activeConversation && activeContact ? (
             <>
               {/* Conversation Top Bar */}
-              <header className="px-3 sm:px-5 py-2.5 sm:py-3 bg-white border-b border-[#E2EBF6] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+              <header className="px-3 sm:px-5 py-2.5 sm:py-3 bg-white dark:bg-[#11192A] border-b border-[#E2EBF6] dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
                 <div className="flex items-center justify-between gap-2 min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <button
                       type="button"
                       onClick={() => setMobilePane('list')}
                       aria-label="Back to chat list"
-                      className="lg:hidden btn-4d-icon min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-700 cursor-pointer shrink-0"
+                      className="lg:hidden btn-4d-icon min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
                     >
                       <ArrowLeft className="w-4 h-4" />
                     </button>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 sm:gap-2">
-                        <h2 className="text-sm font-bold text-slate-900 truncate">
+                        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                           {activeConversation.contactName}
                         </h2>
-                        <span className="hidden sm:inline text-xs text-slate-400">·</span>
-                        <span className="hidden sm:inline text-xs font-mono tabular-nums text-slate-500">
+                        <span className="hidden sm:inline text-xs text-slate-400 dark:text-slate-600">·</span>
+                        <span className="hidden sm:inline text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {activeConversation.contactPhone}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                        <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                      <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <Clock className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
                         <span
                           className={`font-mono tabular-nums font-medium truncate ${
                             windowInfo?.expired
-                              ? 'text-amber-700'
+                              ? 'text-amber-700 dark:text-amber-400'
                               : windowInfo?.urgent
-                              ? 'text-amber-600'
-                              : 'text-emerald-700'
+                              ? 'text-amber-600 dark:text-amber-300'
+                              : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                         >
                           {windowInfo?.fullLabel}
@@ -693,7 +783,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     type="button"
                     onClick={() => setMobilePane('info')}
                     aria-label="Open customer CRM details"
-                    className="lg:hidden btn-4d-icon min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-sky-700 cursor-pointer shrink-0"
+                    className="lg:hidden btn-4d-icon min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-sky-700 dark:text-sky-300 cursor-pointer shrink-0"
                     title="Customer CRM Info"
                   >
                     <Info className="w-4 h-4" />
@@ -728,7 +818,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                           body: 'Sent WhatsApp Call Permission Request',
                         })
                       }
-                      className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-sky-700 rounded-xl whitespace-nowrap cursor-pointer"
+                      className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl whitespace-nowrap cursor-pointer"
                       title="Ask customer for WhatsApp calling permission"
                     >
                       <PhoneOutgoing className="w-3.5 h-3.5" />
@@ -744,7 +834,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       setTransferNote('');
                       setShowTransferModal(true);
                     }}
-                    className="btn-4d-white inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 rounded-xl whitespace-nowrap cursor-pointer"
+                    className="btn-4d-white inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 rounded-xl whitespace-nowrap cursor-pointer"
                     title="Transfer / assign this chat to another employee"
                   >
                     <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -755,7 +845,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     <button
                       type="button"
                       onClick={() => void onAutoAssignRoundRobin(activeConversation.id)}
-                      className="btn-4d-white inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-sky-700 rounded-xl whitespace-nowrap cursor-pointer"
+                      className="btn-4d-white inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl whitespace-nowrap cursor-pointer"
                     >
                       <Shuffle className="w-3.5 h-3.5" />
                       Auto-Assign
@@ -767,8 +857,8 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     onClick={() => void onToggleResolve(activeConversation)}
                     className={`btn-4d-white inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap cursor-pointer ${
                       activeConversation.status === 'resolved'
-                        ? 'text-slate-700'
-                        : 'text-emerald-700'
+                        ? 'text-slate-700 dark:text-slate-200'
+                        : 'text-emerald-700 dark:text-emerald-300'
                     }`}
                   >
                     {activeConversation.status === 'resolved' ? (
@@ -831,8 +921,8 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                   if (msg.direction === 'internal_note') {
                     return (
                       <div key={msg.id} className="flex justify-center">
-                        <div className="max-w-lg w-full bg-[#FEFCE8] border border-amber-200 rounded-lg px-4 py-2.5">
-                          <div className="flex items-center justify-between text-[11px] text-amber-800 mb-1">
+                        <div className="max-w-lg w-full bg-[#FEFCE8] dark:bg-amber-950/50 border border-amber-200 dark:border-amber-500/40 rounded-xl px-4 py-2.5 shadow-xs">
+                          <div className="flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-300 mb-1">
                             <span className="inline-flex items-center gap-1.5 font-semibold">
                               <StickyNote className="w-3.5 h-3.5" />
                               Private Agent Note · {msg.senderName}
@@ -841,7 +931,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                               {formatTime(msg.timestamp)}
                             </span>
                           </div>
-                          <p className="text-xs text-amber-950 leading-relaxed whitespace-pre-wrap">
+                          <p className="text-xs text-amber-950 dark:text-amber-100 leading-relaxed whitespace-pre-wrap">
                             {msg.body}
                           </p>
                         </div>
@@ -852,11 +942,11 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                   if (msg.direction === 'call_event') {
                     return (
                       <div key={msg.id} className="flex justify-center">
-                        <div className="card-3d inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs text-slate-600">
-                          <PhoneCall className="w-3.5 h-3.5 text-sky-600" />
+                        <div className="card-3d inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs text-slate-600 dark:text-slate-300">
+                          <PhoneCall className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                           <span>{msg.body}</span>
-                          <span className="text-slate-400">·</span>
-                          <span className="font-mono tabular-nums text-[11px] text-slate-400">
+                          <span className="text-slate-400 dark:text-slate-600">·</span>
+                          <span className="font-mono tabular-nums text-[11px] text-slate-400 dark:text-slate-500">
                             {formatTime(msg.timestamp)}
                           </span>
                         </div>
@@ -904,17 +994,17 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       <div
                         className={`max-w-[85%] sm:max-w-md rounded-2xl px-3.5 sm:px-4 py-2.5 ${
                           msg.status === 'failed'
-                            ? 'bg-red-50/90 border border-red-200 shadow-xs text-slate-900'
+                            ? 'bg-red-50/90 dark:bg-rose-950/60 border border-red-200 dark:border-rose-500/50 shadow-xs text-slate-900 dark:text-rose-100'
                             : isOutbound
-                            ? 'bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] border border-emerald-200/90 shadow-[inset_0_1.5px_0_#ffffff,0_2px_0_rgba(167,243,208,0.75),0_8px_16px_-8px_rgba(5,150,105,0.2)] text-slate-900'
-                            : 'card-3d text-slate-900'
+                            ? 'bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] dark:from-[#064E3B] dark:to-[#04392B] border border-emerald-200/90 dark:border-emerald-500/40 shadow-[inset_0_1.5px_0_#ffffff,0_2px_0_rgba(167,243,208,0.75),0_8px_16px_-8px_rgba(5,150,105,0.2)] dark:shadow-[inset_0_1px_0_rgba(52,211,153,0.28),0_3px_0_#022c22,0_10px_20px_-8px_rgba(0,0,0,0.65)] text-slate-900 dark:text-emerald-50'
+                            : 'card-3d text-slate-900 dark:text-slate-100'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-4 mb-1">
-                          <span className="text-[11px] font-semibold text-slate-700">
+                          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                             {displaySenderName}
                           </span>
-                          <span className="text-[10px] text-slate-500 capitalize">
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 capitalize">
                             {msg.type !== 'text' ? msg.type.replace('_', ' ') : ''}
                           </span>
                         </div>
@@ -924,8 +1014,8 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                         )}
 
                         {msg.type === 'call_permission' && (
-                          <div className="mb-2 p-2.5 bg-white border border-sky-200 rounded-lg">
-                            <p className="text-[11px] font-semibold text-sky-700 flex items-center gap-1.5">
+                          <div className="mb-2 p-2.5 bg-white dark:bg-sky-950/60 border border-sky-200 dark:border-sky-500/40 rounded-lg">
+                            <p className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
                               <PhoneOutgoing className="w-3.5 h-3.5" />
                               Meta Call Permission Request
                             </p>
@@ -933,60 +1023,127 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                         )}
 
                         {msg.interactiveData?.replyToBody && (
-                          <div className="mb-2 pl-2.5 pr-2 py-1.5 rounded-lg bg-slate-100/90 border-l-3 border-emerald-500 text-[11px] text-slate-600">
-                            <p className="font-semibold text-emerald-700 truncate">
+                          <div className="mb-2 pl-2.5 pr-2 py-1.5 rounded-lg bg-slate-100/90 dark:bg-slate-900/70 border-l-3 border-emerald-500 text-[11px] text-slate-600 dark:text-slate-300">
+                            <p className="font-semibold text-emerald-700 dark:text-emerald-400 truncate">
                               In reply to {msg.interactiveData.replyToSender || 'Sent Message'}
                             </p>
-                            <p className="line-clamp-2 text-slate-600 break-words">
+                            <p className="line-clamp-2 text-slate-600 dark:text-slate-300 break-words">
                               {msg.interactiveData.replyToBody}
                             </p>
                           </div>
                         )}
 
                         {isGenericExternalPlaceholder ? (
-                          <div className="rounded-lg bg-white/75 border border-emerald-200/80 px-2.5 py-2 space-y-0.5">
-                            <p className="text-xs font-semibold text-emerald-900">
-                              {msg.type === 'template'
-                                ? `Template sent by ${placeholderAppLabel}`
-                                : `Message sent by ${placeholderAppLabel}`}
-                            </p>
-                            <p className="text-[11px] text-slate-600 leading-snug">
-                              Sent automatically via {placeholderAppLabel} (Meta hides message text in status webhooks)
-                            </p>
+                          <div className="rounded-lg bg-white/75 dark:bg-slate-950/45 border border-emerald-200/80 dark:border-emerald-500/35 px-2.5 py-2 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-1.5">
+                                <LayoutTemplate className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                {msg.type === 'template'
+                                  ? `Template sent via ${placeholderAppLabel}`
+                                  : `Message sent via ${placeholderAppLabel}`}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const slug = (connectedAppNames[0] || 'oms')
+                                    .trim()
+                                    .toLowerCase()
+                                    .replace(/[^a-z0-9_-]+/g, '-');
+                                  const proxyBase = `${window.location.origin}/api/hub/proxy/${slug}`;
+                                  void navigator.clipboard
+                                    .writeText(proxyBase)
+                                    .then(() =>
+                                      onToast(
+                                        `Copied Proxy URL (${proxyBase}) — set this as Meta Base URL in ${slug} for automatic full template text.`,
+                                        'success'
+                                      )
+                                    )
+                                    .catch(() => onToast('Unable to copy URL', 'error'));
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-md cursor-pointer shrink-0"
+                                title="Copy VoxCloud Proxy Base URL to auto-capture full template text from external apps"
+                              >
+                                <Copy className="w-2.5 h-2.5" />
+                                Auto-Capture URL
+                              </button>
+                            </div>
+                            {isAdmin && templates.length > 0 ? (
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  disabled={attachingTplMsgId === msg.id}
+                                  defaultValue=""
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val) void handleAttachTemplateToPlaceholder(msg, val);
+                                  }}
+                                  className="input-3d flex-1 px-2 py-1 text-[11px] rounded-lg"
+                                >
+                                  <option value="">
+                                    {attachingTplMsgId === msg.id
+                                      ? 'Loading full template...'
+                                      : 'Select template to display full message...'}
+                                  </option>
+                                  {templates
+                                    .filter((t) => t.status === 'APPROVED')
+                                    .map((t) => (
+                                      <option key={t.id} value={t.name}>
+                                        {t.name} ({t.language})
+                                      </option>
+                                    ))}
+                                </select>
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                                Sent directly to Meta without passing through VoxCloud Proxy.
+                              </p>
+                            )}
                           </div>
                         ) : (
-                          msg.body && (
-                            <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
-                              {msg.body.split(/(https?:\/\/[^\s]+)/gi).map((part, idx) => {
-                                if (/^https?:\/\//i.test(part)) {
-                                  const cleaned = part.replace(/[),.;!?]+$/, '');
-                                  const trailing = part.slice(cleaned.length);
-                                  return (
-                                    <React.Fragment key={idx}>
-                                      <a
-                                        href={cleaned}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-sky-700 underline decoration-sky-400 underline-offset-2 hover:text-sky-900 font-medium break-all"
-                                      >
-                                        {cleaned}
-                                      </a>
-                                      {trailing}
-                                    </React.Fragment>
-                                  );
-                                }
-                                return <React.Fragment key={idx}>{part}</React.Fragment>;
-                              })}
-                            </p>
-                          )
+                          msg.body && (() => {
+                            const tplMatch = msg.body.match(/^\[Template:\s*([^\]]+)\]\s*\n([\s\S]*)$/);
+                            const tplLabel = tplMatch ? tplMatch[1].trim() : '';
+                            const displayBody = tplMatch ? tplMatch[2] : msg.body;
+                            return (
+                              <div className="space-y-1.5">
+                                {tplLabel && (
+                                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 dark:bg-emerald-400/15 border border-emerald-500/30 text-[10px] font-mono font-semibold text-emerald-800 dark:text-emerald-300">
+                                    <LayoutTemplate className="w-3 h-3 shrink-0" />
+                                    <span className="truncate">{tplLabel}</span>
+                                  </div>
+                                )}
+                                <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
+                                  {displayBody.split(/(https?:\/\/[^\s]+)/gi).map((part, idx) => {
+                                    if (/^https?:\/\//i.test(part)) {
+                                      const cleaned = part.replace(/[),.;!?]+$/, '');
+                                      const trailing = part.slice(cleaned.length);
+                                      return (
+                                        <React.Fragment key={idx}>
+                                          <a
+                                            href={cleaned}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-sky-700 dark:text-sky-300 underline decoration-sky-400 underline-offset-2 hover:text-sky-900 dark:hover:text-sky-200 font-medium break-all"
+                                          >
+                                            {cleaned}
+                                          </a>
+                                          {trailing}
+                                        </React.Fragment>
+                                      );
+                                    }
+                                    return <React.Fragment key={idx}>{part}</React.Fragment>;
+                                  })}
+                                </p>
+                              </div>
+                            );
+                          })()
                         )}
 
                         {msg.interactiveData?.buttons && msg.interactiveData.buttons.length > 0 && (
-                          <div className="mt-2.5 pt-2 border-t border-sky-200/70 space-y-1.5">
+                          <div className="mt-2.5 pt-2 border-t border-sky-200/70 dark:border-sky-500/30 space-y-1.5">
                             {msg.interactiveData.buttons.map((btn) => (
                               <div
                                 key={btn.id}
-                                className="text-center py-1.5 px-3 bg-white border border-sky-200 rounded-md text-xs font-medium text-sky-700"
+                                className="text-center py-1.5 px-3 bg-white dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/40 rounded-md text-xs font-medium text-sky-700 dark:text-sky-300"
                               >
                                 {btn.title}
                               </div>
@@ -995,15 +1152,15 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                         )}
 
                         {msg.interactiveData?.rows && msg.interactiveData.rows.length > 0 && (
-                          <div className="mt-2.5 pt-2 border-t border-sky-200/70 space-y-1">
+                          <div className="mt-2.5 pt-2 border-t border-sky-200/70 dark:border-sky-500/30 space-y-1">
                             {msg.interactiveData.rows.map((row) => (
                               <div
                                 key={row.id}
-                                className="px-2.5 py-1.5 bg-white border border-sky-200 rounded-md"
+                                className="px-2.5 py-1.5 bg-white dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/40 rounded-md"
                               >
-                                <p className="text-xs font-medium text-sky-700">{row.title}</p>
+                                <p className="text-xs font-medium text-sky-700 dark:text-sky-300">{row.title}</p>
                                 {row.description && (
-                                  <p className="text-[10px] text-slate-500">{row.description}</p>
+                                  <p className="text-[10px] text-slate-500 dark:text-slate-400">{row.description}</p>
                                 )}
                               </div>
                             ))}
@@ -1011,9 +1168,9 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                         )}
 
                         {msg.status === 'failed' && (
-                          <div className="mt-2 px-2.5 py-2 bg-red-100/80 border border-red-200 rounded-md space-y-1.5">
+                          <div className="mt-2 px-2.5 py-2 bg-red-100/80 dark:bg-rose-950/70 border border-red-200 dark:border-rose-500/40 rounded-md space-y-1.5">
                             {msg.errorMessage && (
-                              <p className="text-[11px] text-red-800 leading-snug">
+                              <p className="text-[11px] text-red-800 dark:text-rose-200 leading-snug">
                                 {msg.errorMessage}
                               </p>
                             )}
@@ -1022,7 +1179,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                                 type="button"
                                 disabled={retryingMsgId === msg.id}
                                 onClick={() => void handleRetryFailed(msg)}
-                                className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-red-700 rounded-lg cursor-pointer disabled:opacity-50"
+                                className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-red-700 dark:text-rose-300 rounded-lg cursor-pointer disabled:opacity-50"
                               >
                                 <RotateCcw
                                   className={`w-3 h-3 ${retryingMsgId === msg.id ? 'animate-spin' : ''}`}
@@ -1033,28 +1190,28 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                           </div>
                         )}
 
-                        <div className="flex items-center justify-end gap-1.5 mt-1.5 text-[10px] font-mono tabular-nums text-slate-500">
+                        <div className="flex items-center justify-end gap-1.5 mt-1.5 text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           <span>{formatTime(msg.timestamp)}</span>
                           {isOutbound && (
                             <>
                               {msg.status === 'failed' ? (
                                 <span
                                   title={msg.errorMessage || 'Meta delivery failed'}
-                                  className="inline-flex items-center gap-0.5 text-red-600 cursor-help"
+                                  className="inline-flex items-center gap-0.5 text-red-600 dark:text-rose-400 cursor-help"
                                 >
                                   <AlertCircle className="w-3.5 h-3.5" />
                                 </span>
                               ) : msg.status === 'read' ? (
                                 <span title="Read by recipient">
-                                  <CheckCheck className="w-3.5 h-3.5 text-sky-600" />
+                                  <CheckCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                                 </span>
                               ) : msg.status === 'delivered' ? (
                                 <span title="Delivered">
-                                  <CheckCheck className="w-3.5 h-3.5 text-slate-400" />
+                                  <CheckCheck className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
                                 </span>
                               ) : (
                                 <span title="Sent to Meta Cloud API">
-                                  <Check className="w-3.5 h-3.5 text-slate-400" />
+                                  <Check className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
                                 </span>
                               )}
                             </>
@@ -1068,17 +1225,17 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
               </div>
 
               {/* Smart Message Composer */}
-              <div className="bg-white border-t border-[#E2EBF6] p-2.5 sm:p-3.5">
+              <div className="bg-white dark:bg-[#11192A] border-t border-[#E2EBF6] dark:border-slate-800/80 p-2.5 sm:p-3.5">
                 {windowInfo?.expired && composerMode === 'whatsapp' && (
-                  <div className="mb-2.5 px-3 py-2 bg-amber-50/90 border border-amber-200/90 rounded-xl flex items-center justify-between gap-2.5 shadow-xs">
-                    <p className="text-[11px] sm:text-xs text-amber-900">
+                  <div className="mb-2.5 px-3 py-2 bg-amber-50/90 dark:bg-amber-950/45 border border-amber-200/90 dark:border-amber-500/40 rounded-xl flex items-center justify-between gap-2.5 shadow-xs">
+                    <p className="text-[11px] sm:text-xs text-amber-900 dark:text-amber-200">
                       Use an approved template for first outreach, or reply directly if the customer
                       already messaged you.
                     </p>
                     <button
                       type="button"
                       onClick={() => setShowTemplateModal(true)}
-                      className="btn-4d-white px-2.5 py-1.5 text-xs font-semibold text-amber-900 rounded-xl whitespace-nowrap cursor-pointer shrink-0"
+                      className="btn-4d-white px-2.5 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300 rounded-xl whitespace-nowrap cursor-pointer shrink-0"
                     >
                       Templates
                     </button>
@@ -1103,7 +1260,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       onClick={() => setComposerMode('internal_note')}
                       className={`px-2.5 sm:px-3 py-1 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap ${
                         composerMode === 'internal_note'
-                          ? 'bg-[#FEFCE8] text-amber-900 font-semibold border border-amber-200 shadow-[inset_0_1px_0_#fff,0_2px_0_#fde68a]'
+                          ? 'bg-[#FEFCE8] dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 font-semibold border border-amber-200 dark:border-amber-500/40 shadow-[inset_0_1px_0_#fff,0_2px_0_#fde68a] dark:shadow-none'
                           : 'segmented-3d-tab'
                       }`}
                     >
@@ -1116,7 +1273,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       <button
                         type="button"
                         onClick={() => setAttachmentModalType('document')}
-                        className="btn-4d-icon p-2 text-indigo-600 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-2 text-indigo-600 dark:text-indigo-400 rounded-lg cursor-pointer"
                         title="Attach PDF Document (Upload or URL)"
                       >
                         <Paperclip className="w-3.5 h-3.5" />
@@ -1124,7 +1281,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       <button
                         type="button"
                         onClick={() => setAttachmentModalType('image')}
-                        className="btn-4d-icon p-2 text-emerald-600 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-2 text-emerald-600 dark:text-emerald-400 rounded-lg cursor-pointer"
                         title="Attach Image (Upload or URL)"
                       >
                         <ImageIcon className="w-3.5 h-3.5" />
@@ -1132,7 +1289,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       <button
                         type="button"
                         onClick={() => setAttachmentModalType('video')}
-                        className="btn-4d-icon p-2 text-rose-600 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-2 text-rose-600 dark:text-rose-400 rounded-lg cursor-pointer"
                         title="Attach Video (MP4/3GP Upload or URL)"
                       >
                         <Video className="w-3.5 h-3.5" />
@@ -1140,16 +1297,16 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowTemplateModal(true)}
-                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 rounded-lg whitespace-nowrap cursor-pointer"
+                        className="btn-4d-white inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 rounded-lg whitespace-nowrap cursor-pointer"
                         title="Send Approved Meta Template"
                       >
-                        <LayoutTemplate className="w-3.5 h-3.5 text-amber-600" />
+                        <LayoutTemplate className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         <span className="hidden sm:inline">Templates</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleQuickAction('audio')}
-                        className="btn-4d-icon p-2 text-teal-600 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-2 text-teal-600 dark:text-teal-400 rounded-lg cursor-pointer"
                         title="Send Voice Note"
                       >
                         <Mic className="w-3.5 h-3.5" />
@@ -1157,7 +1314,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleQuickAction('interactive')}
-                        className="btn-4d-icon p-2 text-sky-600 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-2 text-sky-600 dark:text-sky-400 rounded-lg cursor-pointer"
                         title="Send Interactive Reply Buttons"
                       >
                         <ListTree className="w-3.5 h-3.5" />
@@ -1187,8 +1344,8 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     }
                     className={`flex-1 px-3.5 py-2.5 text-xs rounded-xl resize-none max-h-32 leading-relaxed ${
                       composerMode === 'internal_note'
-                        ? 'bg-[#FEFCE8] border border-amber-300 text-amber-950 placeholder:text-amber-700/60 focus:outline-none'
-                        : 'input-3d text-slate-900'
+                        ? 'bg-[#FEFCE8] dark:bg-amber-950/60 border border-amber-300 dark:border-amber-500/40 text-amber-950 dark:text-amber-100 placeholder:text-amber-700/60 dark:placeholder:text-amber-300/60 focus:outline-none'
+                        : 'input-3d text-slate-900 dark:text-slate-100'
                     }`}
                   />
                   <button
@@ -1209,10 +1366,10 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 text-center">
               <div className="card-3d rounded-2xl p-8 max-w-sm space-y-3">
-                <p className="text-sm font-semibold text-slate-800">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                   Select a WhatsApp Conversation
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Pick a thread on the left or start a new WhatsApp chat with any phone number.
                 </p>
                 <button
@@ -1228,33 +1385,93 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
           )}
         </section>
 
-        {/* RIGHT PANE: Customer CRM Inspector */}
+        {/* Desktop Right-Edge Auto-Hide Trigger Strip (when CRM Inspector is unpinned) */}
+        {!crmPinned && (
+          <div
+            onMouseEnter={handleCrmEnter}
+            onClick={handleCrmEnter}
+            title="Hover or click to reveal Contact CRM"
+            className={`hidden lg:flex lg:absolute top-0 right-0 bottom-0 w-7 z-20 items-center justify-end cursor-pointer transition-opacity duration-200 ${
+              isCrmFloatingVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'
+            }`}
+          >
+            <div className="btn-4d-white flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-l-xl border-r-0 text-slate-500 dark:text-slate-300 shadow-md">
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span className="text-[9px] font-bold tracking-wider uppercase [writing-mode:vertical-rl] rotate-180">
+                CRM
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* RIGHT PANE: Customer CRM Inspector (Auto-hide by default on desktop; pinnable) */}
         <aside
+          onMouseEnter={handleCrmEnter}
+          onMouseLeave={handleCrmLeave}
+          onFocusCapture={() => setCrmFocused(true)}
+          onBlurCapture={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setCrmFocused(false);
+            }
+          }}
           className={`${
             mobilePane === 'info' ? 'block' : 'hidden lg:block'
-          } flex-1 lg:flex-none lg:col-span-3 lg:border-l border-[#E2EBF6] bg-white overflow-y-auto p-4 space-y-5`}
+          } ${
+            crmPinned
+              ? 'flex-1 lg:flex-none lg:col-span-3 lg:static lg:translate-x-0 lg:opacity-100'
+              : `flex-1 lg:flex-none lg:w-[320px] lg:max-w-[85vw] lg:absolute lg:top-0 lg:right-0 lg:bottom-0 lg:z-30 lg:shadow-[-14px_0_36px_-10px_rgba(2,6,23,0.45)] dark:lg:shadow-[-18px_0_44px_-8px_rgba(0,0,0,0.85)] ${
+                  isCrmFloatingVisible
+                    ? 'lg:translate-x-0 lg:opacity-100 lg:pointer-events-auto'
+                    : 'lg:translate-x-full lg:opacity-0 lg:pointer-events-none'
+                }`
+          } lg:border-l border-[#E2EBF6] dark:border-slate-800/80 bg-white dark:bg-[#0E1626] overflow-y-auto p-4 space-y-5 transition-all duration-200 ease-out`}
         >
-          <div className="lg:hidden flex items-center justify-between pb-3 border-b border-[#E2EBF6]">
+          <div className="lg:hidden flex items-center justify-between pb-3 border-b border-[#E2EBF6] dark:border-slate-800/80">
             <button
               type="button"
               onClick={() => setMobilePane('chat')}
-              className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold text-slate-700 rounded-xl cursor-pointer"
+              className="btn-4d-white inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold text-slate-700 dark:text-slate-200 rounded-xl cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back to Chat
             </button>
-            <span className="text-xs font-bold text-slate-800">Contact CRM</span>
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-100">Contact CRM</span>
+          </div>
+
+          {/* Desktop Pin / Auto-Hide Header Bar */}
+          <div className="hidden lg:flex items-center justify-between pb-2.5 border-b border-[#E6EDF6] dark:border-slate-800/80">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                Contact CRM
+              </span>
+              <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                {crmPinned ? '· Pinned' : '· Auto-hide'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCrmPinned((prev) => !prev)}
+              aria-pressed={crmPinned}
+              title={crmPinned ? 'Unpin panel (Auto-hide)' : 'Pin panel open'}
+              className={`p-1.5 rounded-lg cursor-pointer transition-all ${
+                crmPinned
+                  ? 'btn-4d-primary text-white'
+                  : 'btn-4d-icon text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400'
+              }`}
+            >
+              {crmPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+            </button>
           </div>
 
           {activeConversation && activeContact ? (
             <>
-              <div className="flex items-start gap-3 pb-4 border-b border-[#E6EDF6]">
+              <div className="flex items-start gap-3 pb-4 border-b border-[#E6EDF6] dark:border-slate-800/80">
                 {activeContact.avatarUrl ? (
                   <img
                     src={activeContact.avatarUrl}
                     alt={activeContact.name}
                     referrerPolicy="no-referrer"
-                    className="w-11 h-11 rounded-full object-cover border border-[#E2EBF5] shadow-xs shrink-0"
+                    className="w-11 h-11 rounded-full object-cover border border-[#E2EBF5] dark:border-slate-700 shadow-xs shrink-0"
                   />
                 ) : (
                   <div
@@ -1287,7 +1504,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleSaveContactName()}
-                        className="btn-4d-icon p-1 text-emerald-700 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-1 text-emerald-700 dark:text-emerald-400 rounded-lg cursor-pointer"
                         title="Save Name"
                       >
                         <Check className="w-3.5 h-3.5" />
@@ -1298,7 +1515,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                           setNameDraft(activeContact.name);
                           setEditingName(false);
                         }}
-                        className="btn-4d-icon p-1 text-slate-500 rounded-lg cursor-pointer"
+                        className="btn-4d-icon p-1 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
                         title="Cancel"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -1306,7 +1523,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5">
-                      <h3 className="text-sm font-bold text-slate-900 truncate">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                         {activeContact.name}
                       </h3>
                       <button
@@ -1323,12 +1540,12 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     </div>
                   )}
 
-                  <p className="text-xs text-slate-500 truncate">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                     {activeContact.company || 'WhatsApp Contact'}
                   </p>
 
                   <div className="flex items-center gap-1.5 mt-1">
-                    <p className="text-[11px] font-mono tabular-nums text-slate-600 truncate">
+                    <p className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
                       {activeContact.phone}
                     </p>
                     <button
@@ -1350,8 +1567,8 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                   onClick={() => void onToggleResolve(activeConversation)}
                   className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl cursor-pointer ${
                     activeConversation.status === 'resolved'
-                      ? 'btn-4d-white text-slate-700'
-                      : 'btn-4d-white text-emerald-700'
+                      ? 'btn-4d-white text-slate-700 dark:text-slate-200'
+                      : 'btn-4d-white text-emerald-700 dark:text-emerald-300'
                   }`}
                 >
                   {activeConversation.status === 'resolved' ? (
@@ -1371,8 +1588,8 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
               {/* Agent Assignment / Chat Transfer */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                    <UserCheck className="w-3.5 h-3.5 text-sky-600" />
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                     Assigned Employee
                   </label>
                   <button
@@ -1385,7 +1602,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                       setTransferNote('');
                       setShowTransferModal(true);
                     }}
-                    className="text-[11px] font-semibold text-indigo-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     <ArrowRightLeft className="w-3 h-3" />
                     Transfer
@@ -1405,7 +1622,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     ))}
                   </select>
                 ) : (
-                  <div className="well-3d px-3 py-2 rounded-xl text-xs text-slate-700 flex items-center justify-between gap-2">
+                  <div className="well-3d px-3 py-2 rounded-xl text-xs text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
                     <span className="font-semibold truncate">
                       {activeConversation.assignedAgentName || 'Assigned to You'}
                     </span>
@@ -1418,7 +1635,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
 
               {/* Lead Stage */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Lead Pipeline Stage</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Lead Pipeline Stage</label>
                 <select
                   value={activeContact.leadStage}
                   onChange={(e) =>
@@ -1437,20 +1654,20 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
               </div>
 
               {/* Contact Tags */}
-              <div className="space-y-2 pt-3 border-t border-[#E6EDF6]">
-                <p className="text-xs font-semibold text-slate-700">CRM Tags</p>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-700">
+              <div className="space-y-2 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">CRM Tags</p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
                   {activeContact.tags.length === 0 ? (
-                    <span className="text-slate-400">No tags yet</span>
+                    <span className="text-slate-400 dark:text-slate-500">No tags yet</span>
                   ) : (
                     activeContact.tags.map((tag, idx) => (
                       <span key={tag} className="inline-flex items-center gap-1">
-                        {idx > 0 && <span className="text-slate-300">·</span>}
+                        {idx > 0 && <span className="text-slate-300 dark:text-slate-600">·</span>}
                         <span>{tag}</span>
                         <button
                           type="button"
                           onClick={() => void handleRemoveTag(tag)}
-                          className="text-slate-400 hover:text-red-600 cursor-pointer"
+                          className="text-slate-400 hover:text-red-600 dark:hover:text-rose-400 cursor-pointer"
                           title={`Remove ${tag}`}
                         >
                           <X className="w-3 h-3" />
@@ -1476,7 +1693,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleAddTag()}
-                    className="btn-4d-white px-2.5 py-1.5 text-xs font-semibold text-sky-700 rounded-xl cursor-pointer"
+                    className="btn-4d-white px-2.5 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 rounded-xl cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -1484,13 +1701,13 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
               </div>
 
               {/* Custom CRM Fields */}
-              <div className="space-y-2 pt-3 border-t border-[#E6EDF6]">
-                <p className="text-xs font-semibold text-slate-700">Custom Attributes</p>
+              <div className="space-y-2 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Custom Attributes</p>
                 <dl className="space-y-1.5 text-xs">
                   {Object.entries(activeContact.customFields || {}).map(([k, v]) => (
                     <div key={k} className="flex items-center justify-between gap-2">
-                      <dt className="text-slate-500">{k}</dt>
-                      <dd className="font-medium text-slate-900 text-right">{v}</dd>
+                      <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
+                      <dd className="font-medium text-slate-900 dark:text-slate-100 text-right">{v}</dd>
                     </div>
                   ))}
                 </dl>
@@ -1512,7 +1729,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleAddCustomField()}
-                    className="btn-4d-white col-span-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer"
+                    className="btn-4d-white col-span-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer"
                   >
                     Add
                   </button>
@@ -1520,13 +1737,13 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
               </div>
 
               {/* Order / Inquiry History */}
-              <div className="space-y-2 pt-3 border-t border-[#E6EDF6]">
+              <div className="space-y-2 pt-3 border-t border-[#E6EDF6] dark:border-slate-800/80">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-700">Order &amp; Inquiry History</p>
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Order &amp; Inquiry History</p>
                   <button
                     type="button"
                     onClick={() => setShowAddOrder((prev) => !prev)}
-                    className="btn-4d-white inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-sky-700 rounded-lg cursor-pointer"
+                    className="btn-4d-white inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 rounded-lg cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     {showAddOrder ? 'Cancel' : 'Log Item'}
@@ -1573,30 +1790,30 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                   </div>
                 )}
 
-                <div className="divide-y divide-[#E6EDF6]">
+                <div className="divide-y divide-[#E6EDF6] dark:divide-slate-800/80">
                   {(activeContact.orderHistory || []).length === 0 ? (
-                    <p className="text-xs text-slate-400">No inquiries logged yet.</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500">No inquiries logged yet.</p>
                   ) : (
                     (activeContact.orderHistory || []).map((ord) => (
                       <div key={ord.id} className="py-2 group">
                         <div className="flex items-center justify-between text-xs gap-2">
-                          <span className="font-mono font-medium text-slate-800">{ord.id}</span>
+                          <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{ord.id}</span>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono tabular-nums font-semibold text-slate-900">
+                            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                               {ord.amount}
                             </span>
                             <button
                               type="button"
                               onClick={() => void handleRemoveOrderRecord(ord.id)}
-                              className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-600 cursor-pointer"
+                              className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-600 dark:hover:text-rose-400 cursor-pointer"
                               title="Remove entry"
                             >
                               <X className="w-3 h-3" />
                             </button>
                           </div>
                         </div>
-                        <p className="text-[11px] text-slate-600 mt-0.5">{ord.title}</p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">{ord.title}</p>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                           {ord.status} · {ord.date}
                         </p>
                       </div>
@@ -1606,7 +1823,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
               </div>
             </>
           ) : (
-            <p className="text-xs text-slate-400">No contact selected.</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500">No contact selected.</p>
           )}
         </aside>
       </div>
@@ -1670,30 +1887,30 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
 
       {/* Chat Transfer Modal (Available to both Admin and Employees) */}
       {activeConversation && showTransferModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/25 backdrop-blur-[2px] p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 dark:bg-black/70 backdrop-blur-[3px] p-4">
           <div className="w-full max-w-md modal-3d rounded-2xl overflow-hidden animate-modal-pop">
-            <div className="px-5 py-4 border-b border-[#E6EDF6] flex items-center justify-between bg-gradient-to-b from-white to-[#FAFBFD]">
+            <div className="px-5 py-4 border-b border-[#E6EDF6] dark:border-slate-800/80 flex items-center justify-between bg-gradient-to-b from-white to-[#FAFBFD] dark:from-[#162036] dark:to-[#11192A]">
               <div className="flex items-center gap-2">
-                <ArrowRightLeft className="w-4 h-4 text-indigo-600" />
-                <h3 className="text-sm font-bold text-slate-900">Transfer Chat to Employee</h3>
+                <ArrowRightLeft className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Transfer Chat to Employee</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowTransferModal(false)}
-                className="btn-4d-icon p-1.5 text-slate-500 rounded-lg cursor-pointer"
+                className="btn-4d-icon p-1.5 text-slate-500 dark:text-slate-400 rounded-lg cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 bg-white">
+            <div className="p-5 space-y-4 bg-white dark:bg-[#11192A]">
               <div className="well-3d p-3 rounded-xl text-xs">
-                <p className="font-semibold text-slate-900">{activeConversation.contactName}</p>
-                <p className="font-mono text-slate-500">{activeConversation.contactPhone}</p>
+                <p className="font-semibold text-slate-900 dark:text-slate-100">{activeConversation.contactName}</p>
+                <p className="font-mono text-slate-500 dark:text-slate-400">{activeConversation.contactPhone}</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Select Target Employee
                 </label>
                 <select
@@ -1712,7 +1929,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                     ))}
                 </select>
                 {!isAdmin && (
-                  <p className="text-[11px] text-amber-700 mt-1.5">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1.5">
                     Once transferred, this chat moves immediately to the selected employee&apos;s
                     private inbox and disappears from yours.
                   </p>
@@ -1720,7 +1937,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Internal Handoff Note (Optional)
                 </label>
                 <textarea
@@ -1736,7 +1953,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowTransferModal(false)}
-                  className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer"
+                  className="btn-4d-white px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 rounded-xl cursor-pointer"
                 >
                   Cancel
                 </button>
