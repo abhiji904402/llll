@@ -854,7 +854,10 @@ export const WebhookAppWhatsAppView: React.FC<WebhookAppWhatsAppViewProps> = ({
                               )}
                             </div>
 
-                            {msg.interactiveData?.replyToBody && (
+                            {msg.interactiveData?.replyToBody &&
+                              !msg.interactiveData.replyToBody.includes(
+                                'Meta status webhook does not include message text'
+                              ) && (
                               <div className="mb-1.5 px-2.5 py-1.5 rounded-lg bg-black/5 dark:bg-black/25 text-[11px]">
                                 <p className="font-semibold text-emerald-700 dark:text-emerald-300 truncate">
                                   In reply to {msg.interactiveData.replyToSender || 'Sent Message'}
@@ -870,14 +873,12 @@ export const WebhookAppWhatsAppView: React.FC<WebhookAppWhatsAppViewProps> = ({
                             )}
 
                             {isPlaceholder ? (
-                              <div className="rounded-lg bg-white/75 dark:bg-black/20 border border-emerald-200/80 dark:border-emerald-700/50 px-2.5 py-2 space-y-1.5">
-                                <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-100">
+                              <div className="space-y-1">
+                                <p className="text-xs font-medium text-emerald-950 dark:text-emerald-100 inline-flex items-center gap-1.5">
+                                  <LayoutTemplate className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                   {msg.type === 'template'
-                                    ? `Template sent by ${placeholderAppName}`
-                                    : `Message sent by ${placeholderAppName}`}
-                                </p>
-                                <p className="text-[11px] text-slate-600 dark:text-emerald-100/80 leading-snug">
-                                  Meta hides template text in status webhooks. Point {placeholderAppName}&apos;s Meta base URL to VoxCloud Proxy to see the full template message here.
+                                    ? `Automated template via ${placeholderAppName}`
+                                    : `Automated message via ${placeholderAppName}`}
                                 </p>
                                 <button
                                   type="button"
@@ -892,17 +893,21 @@ export const WebhookAppWhatsAppView: React.FC<WebhookAppWhatsAppViewProps> = ({
                                       .writeText(proxyBase)
                                       .then(() =>
                                         showToast(
-                                          `Copied Proxy Base URL (${proxyBase}) — replace https://graph.facebook.com in your app.`,
+                                          `Copied Auto-Capture Proxy URL (${proxyBase}) — replace https://graph.facebook.com in your app.`,
                                           'success'
                                         )
                                       )
                                       .catch(() => showToast('Unable to copy URL', 'error'));
                                   }}
-                                  className="btn-4d-white inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 rounded-lg cursor-pointer"
+                                  className="block text-[10px] font-medium text-emerald-700/80 dark:text-emerald-300/80 hover:underline cursor-pointer"
                                 >
-                                  Copy Proxy URL
+                                  Copy capture URL
                                 </button>
                               </div>
+                            ) : msg.body === 'Received WhatsApp edit message' ? (
+                              <p className="text-xs italic text-slate-500 dark:text-slate-400">
+                                Customer edited their previous message
+                              </p>
                             ) : (
                               msg.body && (() => {
                                 const tplMatch = msg.body.match(/^\[Template:\s*([^\]]+)\]\s*\n([\s\S]*)$/);

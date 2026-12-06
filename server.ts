@@ -1265,6 +1265,8 @@ interface ExtractedMetaMessage {
   templateName?: string;
   callPermissionAccepted?: boolean;
   unsupportedDetail?: string;
+  editedOriginalMessageId?: string;
+  revokedOriginalMessageId?: string;
 }
 
 function formatFlowFieldLabel(key: string): string {
@@ -1292,8 +1294,39 @@ function extractMetaMessageDetails(
   let templateName: string | undefined;
   let callPermissionAccepted: boolean | undefined;
   let unsupportedDetail: string | undefined;
+  let editedOriginalMessageId: string | undefined;
+  let revokedOriginalMessageId: string | undefined;
 
-  if (msgType === 'text') {
+  if (msgType === 'edit') {
+    const editObj = m.edit as
+      | {
+          original_message_id?: string;
+          message?: Record<string, unknown>;
+        }
+      | undefined;
+    editedOriginalMessageId =
+      typeof editObj?.original_message_id === 'string' && editObj.original_message_id.trim()
+        ? editObj.original_message_id.trim()
+        : undefined;
+    if (editObj?.message && typeof editObj.message === 'object') {
+      const inner = extractMetaMessageDetails(editObj.message, options);
+      body = inner.body;
+      mediaUrl = inner.mediaUrl;
+      mediaName = inner.mediaName;
+    } else {
+      body = String((m.text as { body?: string } | undefined)?.body || '').trim();
+    }
+    if (!body.trim()) {
+      body = options.isEcho ? 'Edited message from phone' : 'Edited message';
+    }
+  } else if (msgType === 'revoke') {
+    const revokeObj = m.revoke as { original_message_id?: string } | undefined;
+    revokedOriginalMessageId =
+      typeof revokeObj?.original_message_id === 'string' && revokeObj.original_message_id.trim()
+        ? revokeObj.original_message_id.trim()
+        : undefined;
+    body = 'This message was deleted';
+  } else if (msgType === 'text') {
     body = String((m.text as { body?: string } | undefined)?.body || '');
   } else if (msgType === 'template') {
     const tpl = m.template as
@@ -1622,6 +1655,8 @@ function extractMetaMessageDetails(
     templateName,
     callPermissionAccepted,
     unsupportedDetail,
+    editedOriginalMessageId,
+    revokedOriginalMessageId,
   };
 }
 
@@ -1734,8 +1769,42 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
             }
 
             const normalizedFrom = fromPhone.startsWith('+') ? fromPhone : `+${fromPhone}`;
+
+            // Handle in-place WhatsApp message edits & deletions so chat stays clean and readable
+            if (msgType === 'edit' && extracted.editedOriginalMessageId) {
+              const editedText = body.endsWith('(edited)') ? body : `${body}\n(edited)`;
+              const updatedOrig = await updateMessageTemplateTextInWorkspace({
+                messageId: extracted.editedOriginalMessageId,
+                body: editedText,
+                ...(mediaUrl ? { mediaUrl } : {}),
+                ...(mediaName ? { mediaName } : {}),
+              });
+              if (updatedOrig) {
+                broadcastToAgents(
+                  'workspace:refresh',
+                  { reason: 'message_edited', waMessageId: extracted.editedOriginalMessageId, ...scopeMeta },
+                  { notifyAllRefresh: true }
+                );
+                continue;
+              }
+            }
+            if (msgType === 'revoke' && extracted.revokedOriginalMessageId) {
+              const updatedOrig = await updateMessageTemplateTextInWorkspace({
+                messageId: extracted.revokedOriginalMessageId,
+                body: 'This message was deleted',
+              });
+              if (updatedOrig) {
+                broadcastToAgents(
+                  'workspace:refresh',
+                  { reason: 'message_revoked', waMessageId: extracted.revokedOriginalMessageId, ...scopeMeta },
+                  { notifyAllRefresh: true }
+                );
+                continue;
+              }
+            }
+
             const mappedType =
-              msgType === 'interactive'
+              msgType === 'interactive' || msgType === 'edit' || msgType === 'revoke'
                 ? 'text'
                 : msgType === 'sticker'
                 ? 'image'
@@ -1748,22 +1817,28 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
                 : 'text'
             ) as Message['type'];
 
-            // Link this customer response back to the exact message or template they replied to
+            // Only attach a reply quote when the customer actually swipe-replied to a specific message
             const contextObj = m.context as { id?: string; from?: string } | undefined;
             const explicitReplyWamid = typeof contextObj?.id === 'string' ? contextObj.id.trim() : '';
-            const repliedTarget =
-              (explicitReplyWamid ? await findMessageByWaMessageId(explicitReplyWamid) : null) ||
-              (await findLastOutboundMessageForPhone(normalizedFrom));
-            const replyToMessageId = explicitReplyWamid || repliedTarget?.waMessageId || repliedTarget?.id;
-            const replyToBody = repliedTarget?.body ? repliedTarget.body.slice(0, 300) : undefined;
-            const replyToSender = repliedTarget?.senderName || undefined;
+            const repliedTarget = explicitReplyWamid
+              ? await findMessageByWaMessageId(explicitReplyWamid)
+              : null;
+            const replyToMessageId = explicitReplyWamid || undefined;
+            const rawReplyBody = repliedTarget?.body ? repliedTarget.body.slice(0, 300) : undefined;
+            const isPlaceholderReply =
+              Boolean(rawReplyBody) &&
+              rawReplyBody!.includes('Meta status webhook does not include message text');
+            const replyToBody = isPlaceholderReply ? undefined : rawReplyBody;
+            const replyToSender = replyToBody ? repliedTarget?.senderName || undefined : undefined;
+            const finalInboundBody =
+              msgType === 'edit' && !body.endsWith('(edited)') ? `${body} (edited)` : body;
 
             const saved = await recordInboundWebhookMessageInWorkspace({
               waMessageId,
               fromPhone: normalizedFrom,
               contactName,
               type: safeMsgType,
-              body,
+              body: finalInboundBody,
               mediaUrl,
               mediaName,
               timestamp: Date.now(),
@@ -2042,7 +2117,44 @@ async function processMetaWebhookPayload(payload: Record<string, unknown>, isSim
               });
             }
 
-            const mappedType = msgType === 'sticker' ? 'image' : msgType;
+            if (msgType === 'edit' && extractedEcho.editedOriginalMessageId) {
+              const editedText = body.endsWith('(edited)') ? body : `${body}\n(edited)`;
+              const updatedOrig = await updateMessageTemplateTextInWorkspace({
+                messageId: extractedEcho.editedOriginalMessageId,
+                body: editedText,
+                ...(mediaUrl ? { mediaUrl } : {}),
+                ...(mediaName ? { mediaName } : {}),
+              });
+              if (updatedOrig) {
+                broadcastToAgents(
+                  'workspace:refresh',
+                  { reason: 'echo_edited', waMessageId: extractedEcho.editedOriginalMessageId, ...scopeMeta },
+                  { notifyAllRefresh: true }
+                );
+                continue;
+              }
+            }
+            if (msgType === 'revoke' && extractedEcho.revokedOriginalMessageId) {
+              const updatedOrig = await updateMessageTemplateTextInWorkspace({
+                messageId: extractedEcho.revokedOriginalMessageId,
+                body: 'This message was deleted',
+              });
+              if (updatedOrig) {
+                broadcastToAgents(
+                  'workspace:refresh',
+                  { reason: 'echo_revoked', waMessageId: extractedEcho.revokedOriginalMessageId, ...scopeMeta },
+                  { notifyAllRefresh: true }
+                );
+                continue;
+              }
+            }
+
+            const mappedType =
+              msgType === 'sticker'
+                ? 'image'
+                : msgType === 'edit' || msgType === 'revoke'
+                ? 'text'
+                : msgType;
             const safeMsgType = (
               ['text', 'image', 'video', 'document', 'audio', 'interactive', 'template', 'call_permission', 'call_log'].includes(
                 mappedType

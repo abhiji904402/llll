@@ -187,6 +187,7 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
   const [refreshingInbox, setRefreshingInbox] = useState(false);
   const [retryingMsgId, setRetryingMsgId] = useState<string | null>(null);
   const [attachingTplMsgId, setAttachingTplMsgId] = useState<string | null>(null);
+  const [openPickerMsgId, setOpenPickerMsgId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [transferTargetUid, setTransferTargetUid] = useState('');
@@ -1022,7 +1023,10 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                           </div>
                         )}
 
-                        {msg.interactiveData?.replyToBody && (
+                        {msg.interactiveData?.replyToBody &&
+                          !msg.interactiveData.replyToBody.includes(
+                            'Meta status webhook does not include message text'
+                          ) && (
                           <div className="mb-2 pl-2.5 pr-2 py-1.5 rounded-lg bg-slate-100/90 dark:bg-slate-900/70 border-l-3 border-emerald-500 text-[11px] text-slate-600 dark:text-slate-300">
                             <p className="font-semibold text-emerald-700 dark:text-emerald-400 truncate">
                               In reply to {msg.interactiveData.replyToSender || 'Sent Message'}
@@ -1034,14 +1038,25 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                         )}
 
                         {isGenericExternalPlaceholder ? (
-                          <div className="rounded-lg bg-white/75 dark:bg-slate-950/45 border border-emerald-200/80 dark:border-emerald-500/35 px-2.5 py-2 space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-1.5">
-                                <LayoutTemplate className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                {msg.type === 'template'
-                                  ? `Template sent via ${placeholderAppLabel}`
-                                  : `Message sent via ${placeholderAppLabel}`}
-                              </p>
+                          <div className="space-y-1.5">
+                            <p className="text-xs font-medium text-emerald-950 dark:text-emerald-100 inline-flex items-center gap-1.5">
+                              <LayoutTemplate className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              {msg.type === 'template'
+                                ? `Automated template via ${placeholderAppLabel}`
+                                : `Automated message via ${placeholderAppLabel}`}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                              {isAdmin && templates.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setOpenPickerMsgId((prev) => (prev === msg.id ? null : msg.id))
+                                  }
+                                  className="text-emerald-700 dark:text-emerald-300 hover:underline font-medium cursor-pointer"
+                                >
+                                  {openPickerMsgId === msg.id ? 'Hide picker' : 'Select template'}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1054,50 +1069,51 @@ export const SharedInbox: React.FC<SharedInboxProps> = ({
                                     .writeText(proxyBase)
                                     .then(() =>
                                       onToast(
-                                        `Copied Proxy URL (${proxyBase}) — set this as Meta Base URL in ${slug} for automatic full template text.`,
+                                        `Copied Auto-Capture Proxy URL (${proxyBase}) — replace https://graph.facebook.com in ${slug}.`,
                                         'success'
                                       )
                                     )
                                     .catch(() => onToast('Unable to copy URL', 'error'));
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-md cursor-pointer shrink-0"
+                                className="inline-flex items-center gap-1 text-emerald-700/80 dark:text-emerald-300/80 hover:text-emerald-900 dark:hover:text-emerald-200 cursor-pointer"
                                 title="Copy VoxCloud Proxy Base URL to auto-capture full template text from external apps"
                               >
                                 <Copy className="w-2.5 h-2.5" />
-                                Auto-Capture URL
+                                Copy capture URL
                               </button>
                             </div>
-                            {isAdmin && templates.length > 0 ? (
-                              <div className="flex items-center gap-1.5">
-                                <select
-                                  disabled={attachingTplMsgId === msg.id}
-                                  defaultValue=""
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    if (val) void handleAttachTemplateToPlaceholder(msg, val);
-                                  }}
-                                  className="input-3d flex-1 px-2 py-1 text-[11px] rounded-lg"
-                                >
-                                  <option value="">
-                                    {attachingTplMsgId === msg.id
-                                      ? 'Loading full template...'
-                                      : 'Select template to display full message...'}
-                                  </option>
-                                  {templates
-                                    .filter((t) => t.status === 'APPROVED')
-                                    .map((t) => (
-                                      <option key={t.id} value={t.name}>
-                                        {t.name} ({t.language})
-                                      </option>
-                                    ))}
-                                </select>
-                              </div>
-                            ) : (
-                              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                                Sent directly to Meta without passing through VoxCloud Proxy.
-                              </p>
+                            {isAdmin && openPickerMsgId === msg.id && templates.length > 0 && (
+                              <select
+                                disabled={attachingTplMsgId === msg.id}
+                                defaultValue=""
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val) {
+                                    setOpenPickerMsgId(null);
+                                    void handleAttachTemplateToPlaceholder(msg, val);
+                                  }
+                                }}
+                                className="input-3d w-full px-2 py-1 text-[11px] rounded-lg"
+                              >
+                                <option value="">
+                                  {attachingTplMsgId === msg.id
+                                    ? 'Loading template...'
+                                    : 'Choose approved template...'}
+                                </option>
+                                {templates
+                                  .filter((t) => t.status === 'APPROVED')
+                                  .map((t) => (
+                                    <option key={t.id} value={t.name}>
+                                      {t.name} ({t.language})
+                                    </option>
+                                  ))}
+                              </select>
                             )}
                           </div>
+                        ) : msg.body === 'Received WhatsApp edit message' ? (
+                          <p className="text-xs italic text-slate-500 dark:text-slate-400">
+                            Customer edited their previous message
+                          </p>
                         ) : (
                           msg.body && (() => {
                             const tplMatch = msg.body.match(/^\[Template:\s*([^\]]+)\]\s*\n([\s\S]*)$/);
